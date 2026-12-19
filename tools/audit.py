@@ -62,7 +62,7 @@ for o in objects:
         if len(e.link_faces) == 2:
             l = e.calc_length()
             edge_len += l
-            if 'round' not in o and o.name.split('.')[0] not in crisp and e.is_convex and e.calc_face_angle(0) > math.radians(60) and min(f.calc_area() for f in e.link_faces) > 1e-4:
+            if 'round' not in o and o.name.split('.')[0] not in crisp and e.is_convex and e.calc_face_angle(0) > math.radians(60) and min(f.calc_area() for f in e.link_faces) > 1e-4 and min(f.calc_area() for f in e.link_faces) > .021 * l:      # on a part thinner than that nobody sees a bevel
                 sharp.append(((e.verts[0].co + e.verts[1].co) / 2, sum((f.normal for f in e.link_faces), Vector()).normalized(), l, o.name))
     mesh = bpy.data.meshes.new('part')
     bm.to_mesh(mesh)

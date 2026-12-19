@@ -54,6 +54,8 @@ caps. Each of those real parts is one mesh, and repeats are `f.copy`, which cost
 |---|---|
 | Every visible edge has a bevel | .01-.035 studs, 2 segments. 0 looks like nothing real, .17 looks melted |
 | Separate parts run INTO each other | overlap .01-.05. Two faces that only meet show a dark line. For real separate parts only: corners of one thing are one mesh |
+| Triangles go where the eye goes | count them per part, times the number of copies: keys, feet and screws cost more than the body. Segments follow the radius (`corner` in `examples/register/model.py`). Hidden undersides and backs get no bevel |
+| Clean mesh | rows of quads on flat caps, no slivers, rings on a cable only where it bends. Compare before and after from the same cameras: the look must not change |
 | Two faces never share a plane | set one back .005-.02 (doors, trim, panels). Level faces flicker |
 | Whatever holds something touches it | beams follow the cloth's curve, brackets reach the wall, cables end in a socket. Otherwise it looks like floating |
 | Nothing just ends | rails get caps, pipes get an outlet and brackets, legs get feet |

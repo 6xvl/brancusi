@@ -255,7 +255,7 @@ class Forge:
                 if all('round' in o for o in objects):
                     obj['round'] = 1      # thin twigs and wires with few sides: audit.py does not ask them for bevels
                 mod = obj.modifiers.new('normals', 'WEIGHTED_NORMAL')
-                mod.weight = 100
+                mod.weight, mod.keep_sharp = 100, True      # edges marked sharp (bmesh: edge.smooth = False) keep their own light
                 bpy.ops.object.modifier_apply(modifier=mod.name)
             mesh.calc_loop_triangles()
             report[group] = len(mesh.loop_triangles)
