@@ -6,7 +6,7 @@ Import it from a model script started with Blender (see ../examples/crate.py):
     f.box('Post', 'Frame', (x0, x1), (y0, y1), (z0, z1))      # name = paint id, group = one colour = one mesh
     f.save()                                                   # OUT/crate.blend, crate.json, baked crate_*.npy for painting
 
-1 unit = 1 stud, floor z = 0, front = -Y (Roblox +Z once the import turn is undone). Groups named in `clear` (Glass, Led)
+A person is 5 units tall (1 unit = 1 Roblox stud; export.py turns it into metres), floor z = 0, front = -Y. Groups named in `clear` (Glass, Led)
 get no texture. copy() repeats a part without using more texture: every bolt, board and rail shares one painted original.
 """
 import json, math, os
@@ -161,7 +161,7 @@ class Forge:
         if bake and painted:
             self._unwrap(painted)
             self._bake(painted)
-        names, groups, report = {o['pid']: o.name for o in self.parts}, {}, {}
+        names, kinds, groups, report = {o['pid']: o.name for o in self.parts}, {o['pid']: o['group'] for o in painted}, {}, {}
         for o in self.parts + self.copies:
             groups.setdefault(o['group'], []).append(o)
         for group, objects in groups.items():
@@ -180,7 +180,7 @@ class Forge:
             bm.to_mesh(mesh)
             bm.free()
             mat = bpy.data.materials.new(group)
-            mat.use_backface_culling = True      # Roblox draws one side only
+            mat.use_backface_culling = True      # game engines draw one side only
             mesh.materials.clear()
             mesh.materials.append(mat)
             for p in mesh.polygons:
@@ -195,7 +195,7 @@ class Forge:
             report[group] = len(mesh.loop_triangles)
         for o in self.parts + self.copies:
             bpy.data.objects.remove(o)
-        json.dump(dict(ids=names, triangles=report), open(os.path.join(self.out, self.name + '.json'), 'w'), indent=1)
+        json.dump(dict(ids=names, groups=kinds, triangles=report), open(os.path.join(self.out, self.name + '.json'), 'w'), indent=1)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(self.out, self.name + '.blend'))
         print('FORGE', self.name, 'triangles', sum(report.values()), report)
 

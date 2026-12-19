@@ -2,9 +2,10 @@ import math, os, sys
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools')]
 import numpy as np
 from PIL import Image, ImageDraw
-from paintkit import Paint, sheet, label, font
+from paintkit import Paint, sheet, label, font, use_font
 import layout as L
 OUT = sys.argv[1]
+use_font('Malgun Gothic Bold', 'Apple SD Gothic Neo Bold', 'Noto Sans CJK KR Bold', 'NanumGothic Bold', text='편의점 커피')      # an appliance: plain bold sans, easy to read from a step away
 p = Paint('coffee', OUT)
 ALL = sorted(set(p.names.values())); like = lambda *s: p.part(*[n for n in ALL if n.startswith(s)])
 WHITE, DARK, GREY = (238, 236, 230, 255), (34, 35, 39, 255), (120, 124, 130, 255)

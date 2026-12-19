@@ -3,7 +3,7 @@
     blender -b FILE.blend -P audit.py -- [--only NAME,NAME] [--skip NAME,NAME] [--hang floor|wall|ceiling] [--sheets] [--fit FIT.json] [--jointed NAME,NAME]
 
 holes      open edges, after welding by position (--sheets: the model is made of open sheets, e.g. a snap kit)
-see-through  rays from 26 sides; Roblox draws only fronts, so a back seen first is a hole or a flipped face
+see-through  rays from 26 sides; engines draw only fronts, so a back seen first is a hole or a flipped face
 flicker    two surfaces in the same place facing the same way, also between different objects
 razor      outside edges with no bevel
 floating   parts that touch nothing which leads to the floor (or wall, or ceiling). Front is -Y, up is Z

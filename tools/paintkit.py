@@ -1,32 +1,91 @@
 """Paint a forge.py prop with numpy (system Python, needs Pillow). See ../examples/crate_paint.py.
 
-    from paintkit import Paint
+    from paintkit import Paint, sheet, label, use_font
     p = Paint('crate', OUT)
     wood = p.part('Board')                                    # 1 where that part is
     p.over(p.ramp(1 - p.ao, .35, 1), (.25, .22, .19), .34)    # dirt in the corners
+    use_font('Malgun Gothic Bold', 'Noto Sans CJK KR Bold', text='커피')      # one that suits the object. python paintkit.py "커피" fonts.png shows them
     u, v, n = p.plane((0, -1, 2), (1, 0, 0), (0, 0, 1))        # lettering: a panel in space, then a decal on the part
     p.decal(p.part('Panel') * (n > .9), u, v, (1, .4), sheet((1, .4), 900, lambda d, at, s: label(d, at(0, 0), '커피', (30, 30, 30, 255), .9 * s, .2 * s)))
     p.save()                                                  # crate_color / rough / metal / normal .png
 
 Colours are 0..1. The colour map is CLEAR where only the paint is, so the part's Color shows there and the prop can be
-recoloured in Studio. Cover only what must not change: dark holes, bare metal, dirt. Everything is worked out from the real
+recoloured later. Cover only what must not change: dark holes, bare metal, dirt. Everything is worked out from the real
 3D position (p.x, p.y, p.z in studs), so nothing breaks at a texture seam.
 """
-import json, os
+import glob, json, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-# the first font found is used; set BRANCUSI_FONT to your own file for other looks or languages. These all have Korean.
-BOLD = ['C:/Windows/Fonts/malgunbd.ttf', '/System/Library/Fonts/AppleSDGothicNeo.ttc', '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',
-        '/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc', '/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf']
-PLAIN = ['C:/Windows/Fonts/malgun.ttf'] + [f.replace('Bold', 'Regular') for f in BOLD[1:4]] + ['/usr/share/fonts/truetype/nanum/NanumGothic.ttf']
+# ---- fonts: the maker chooses one that suits the object ("Lettering" in props.md); FALLBACK is only for text nobody chose one for
+FOLDERS = ['C:/Windows/Fonts', '~/AppData/Local/Microsoft/Windows/Fonts', '/System/Library/Fonts', '/Library/Fonts', '~/Library/Fonts',
+           '/usr/share/fonts', '/usr/local/share/fonts', '~/.local/share/fonts', '~/.fonts']
+FALLBACK = ['Malgun Gothic Bold', 'Apple SD Gothic Neo Bold', 'Noto Sans CJK KR Bold', 'Noto Sans CJK JP Bold', 'NanumGothic Bold', 'Arial Bold', 'DejaVu Sans Bold']
+_fonts, _chosen = {}, []
 
 
-def font(size, bold=True):
-    for path in [os.environ.get('BRANCUSI_FONT', '')] + (BOLD if bold else PLAIN):
-        if os.path.isfile(path):
-            return ImageFont.truetype(path, int(size))
-    raise SystemExit('no font found: set BRANCUSI_FONT to a .ttf or .ttc file that has the letters you need')
+def fonts():
+    """{name: (file, index)} of every font on this computer, e.g. 'Malgun Gothic Bold'."""
+    if not _fonts:
+        for folder in FOLDERS:
+            for path in sorted(glob.glob(os.path.expanduser(folder) + '/**/*.[toTO][tT][fcFC]', recursive=True)):
+                for index in range(20 if path.lower().endswith('c') else 1):      # a .ttc holds several
+                    try:
+                        _fonts.setdefault(' '.join(str(s) for s in ImageFont.truetype(path, 20, index=index).getname() if s), (path, index))
+                    except (OSError, ValueError):
+                        break
+    return _fonts
+
+
+def can_write(name, text):
+    """False if a letter of text is missing in that font: it would be drawn as an empty box."""
+    path, index = fonts()[name]
+    face = ImageFont.truetype(path, 40, index=index)
+    draw = lambda c: (face.getmask(c).size, bytes(face.getmask(c)))
+    try:
+        blank = [draw(c) for c in '\uffff\U000e0fff']
+        return all(draw(c) not in blank for c in set(text) if not c.isspace())
+    except OSError:      # a broken or bitmap-only font
+        return False
+
+
+def use_font(*names, text=''):
+    """Chooses the lettering from here on: the first of names that is installed and has every letter of text. Says which it was."""
+    for name in names:
+        if name in fonts() and can_write(name, text):
+            _chosen[:] = [name]
+            print('FONT', name)
+            return name
+    raise SystemExit(f'none of these fonts is installed and can write {text!r}: {names}. Look at: python paintkit.py "{text}" fonts.png')
+
+
+def font(size, name=None):
+    if not name and not _chosen:
+        _chosen[:] = [n for n in FALLBACK if n in fonts()][:1] or sorted(fonts())[:1]
+    path, index = fonts()[name or _chosen[0]]
+    return ImageFont.truetype(path, int(size), index=index)
+
+
+def samples(text, out, words=(), most=120):
+    """A picture of text in the installed fonts that can write it, to choose from by eye. words = only names with one of these in them."""
+    names = [n for n in sorted(fonts()) if (not words or any(w.lower() in n.lower() for w in words)) and can_write(n, text)]
+    one = {}
+    for n in names:      # one per family is enough to choose a style; its bold if there is one
+        family = ImageFont.truetype(fonts()[n][0], 20, index=fonts()[n][1]).getname()[0]
+        if family not in one or n == family + ' Bold':
+            one[family] = n
+    show = names[:most] if words else list(one.values())[:most]
+    im = Image.new('RGB', (1200, 58 * -(-len(show) // 4) or 58), 'white')
+    d = ImageDraw.Draw(im)
+    for i, n in enumerate(show):
+        x, y = 300 * (i % 4) + 8, 58 * (i // 4)
+        d.text((x, y + 3), n[:36], font=font(13), fill=(110, 110, 110))
+        size = 28
+        while size > 12 and d.textlength(text, font=font(size, n)) > 282:
+            size -= 2
+        d.text((x, y + 38), text, font=font(size, n), fill='black', anchor='lm')
+    im.save(out)
+    print(f'{len(show)} of {len(names)} fonts that can write it are in {out}' + ('' if len(show) == len(names) else '; name a family to see its weights'))
 
 
 def sheet(size, scale, draw, dense=560):
@@ -43,13 +102,13 @@ def sheet(size, scale, draw, dense=560):
     return Image.fromarray(np.uint8(np.clip(b, 0, 1) * 255 + .5), 'RGBA')
 
 
-def label(d, at, text, colour, width, height):
-    """Text centred on at, shrunk until it fits width. Any language the font has, see BRANCUSI_FONT."""
+def label(d, at, text, colour, width, height, name=None):
+    """Text centred on at, shrunk until it fits width. name = another font than the one chosen with use_font."""
     s = height
-    while s > 8 and d.textlength(text, font=font(s)) > width:
+    while s > 8 and d.textlength(text, font=font(s, name)) > width:
         s -= 2
-    x0, y0, x1, y1 = d.textbbox((0, 0), text, font=font(s))
-    d.text((at[0] - (x0 + x1) / 2, at[1] - (y0 + y1) / 2), text, font=font(s), fill=colour)
+    x0, y0, x1, y1 = d.textbbox((0, 0), text, font=font(s, name))
+    d.text((at[0] - (x0 + x1) / 2, at[1] - (y0 + y1) / 2), text, font=font(s, name), fill=colour)
 
 
 class Paint:
@@ -149,3 +208,9 @@ class Paint:
         for kind, a in maps.items():
             Image.fromarray(np.uint8(np.clip(a[::-1], 0, 1) * 255 + .5)).save(f'{self.out}/{self.name}_{kind}.png')
         print('PAINT', self.name, 'pixels per stud', round(density), 'covered %.0f%%' % (100 * (self.alpha > .5).mean()))
+
+
+if __name__ == '__main__':      # python paintkit.py "TEXT" fonts.png [words in the font's name]
+    if len(sys.argv) < 3:
+        sys.exit('python paintkit.py "TEXT" fonts.png [words in the font\'s name]')
+    samples(sys.argv[1], sys.argv[2], sys.argv[3:])

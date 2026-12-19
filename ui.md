@@ -1,5 +1,8 @@
 # UI that matches the models
 
+The order of work and the design rules fit any engine. Names such as `UIStroke`, `ScreenGui` and `ImageLabel` are Roblox; in other engines use
+the nearest thing (9-slice sprite, anchored canvas, outline).
+
 How to design a screen or HUD so it fits the models, and the mistakes worth avoiding.
 
 ## Order of work
@@ -21,7 +24,7 @@ How to design a screen or HUD so it fits the models, and the mistakes worth avoi
 
 ## Placement
 
-- **Top left belongs to Roblox** (menu, chat, top bar icons). HUD starts below it, on every device.
+- Roblox: **top left belongs to Roblox itself** (menu, chat, top bar icons). HUD starts below it, on every device.
 - A phone gets its own layout with fewer things, not a smaller window. Bottom right is the jump button.
 - Same corner, same distance on every screen: one UIScale per group, fitted to the screen, never one per element.
 - Hints about what you are doing sit at the right side of the screen; a prompt sits on the thing it acts on, slightly below centre.

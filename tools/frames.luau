@@ -1,5 +1,5 @@
 --!strict
--- Building kit helpers for execute_luau in edit mode. See ../studio.md.
+-- Building kit helpers for execute_luau in edit mode. See ../roblox.md.
 
 local TURN = CFrame.Angles(0, math.pi, 0) -- the FBX import turns meshes half a turn about Y
 

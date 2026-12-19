@@ -1,31 +1,15 @@
-# Textures, and getting a model into Roblox Studio
+# Roblox: the preset's details
 
-The import facts below were measured in Studio. Roblox changes, so check them again when something looks different.
+Read `engines.md` first. The facts below were measured in Studio. Roblox changes, so check them again when something looks different.
 
-## One-sided faces
-
-Roblox draws only the front of a face. Hollow parts (spout, hopper, box interior) need their inside faces, or the hole looks
-see-through. Blender hides this by default; `forge.py` and `view.py` already turn backface culling on.
-
-## The four maps
-
-One UV set, 1024 px for a small prop, 2048 for something people stand in front of. `paintkit.py` writes all four.
-
-| Map | Rule |
-|---|---|
-| Colour (RGBA, sRGB) | **alpha 0 where the paint is**, so the part's `Color` shows and the prop can be recoloured. Alpha 1 only for bare metal, rust, dark insides. Dirt is partly clear, so it darkens any colour |
-| Roughness (grey, Non-Color) | never one flat value. Paint about .46 with small noise, bolts .38, rust and dirt rougher, insides .95 |
-| Metalness (grey, Non-Color) | 1 on bare metal (bolts, chips), 0 everywhere else. Painted metal is 0 |
-| Normal (Non-Color) | fine orange peel and soft dents; chips sit lower. Keep it weak |
-
-- Noise runs on the model's real 3D position (baked), never on UVs, so it does not break at a seam.
-- Wear has a cause: streaks run down from bolts, chips on exposed edges, dirt in corners and at the foot.
-- Repeated parts share one unwrapped copy: more pixels, same texture.
-- Make it from scratch or from a licence that allows it.
+- 1 unit = 1 stud, and a character is about 5 studs tall, so nothing is rescaled.
+- Upload to the group that owns the place, after checking which place is open. Every upload needs the user's yes.
+- Roblox moderates textures: read the small text on them first. No QR codes, barcodes, links, handles, brands or real posters.
+- Waiting for an upload yes? Leave the detail out until then instead of building it from parts.
 
 ## Importing
 
-`tools/export.py` writes an FBX with the maps inside, 1 unit = 1 stud.
+`export.py --preset roblox` writes an FBX with the maps inside.
 
 - The import turns meshes 180 degrees about Y. Place with `cf * CFrame.Angles(0, math.pi, 0)` and store the same turn in
   `PivotOffset`, so `PivotTo` works afterwards. Corners that look inside out, or a pipe facing the wall, are this.

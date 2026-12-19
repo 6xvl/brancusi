@@ -78,8 +78,25 @@ def kit(mode):
     return 'kit ' + mode, (code == 0) == (mode in ('good', 'short')) and wanted in text, text[-300:] if wanted not in text else wanted
 
 
+def export(preset):      # the box is 2 units wide and 1 high: .7 and .35 m at --unit .35
+    name = 'export ' + preset
+    script, out = os.path.join(TMP, name + '.py'), os.path.join(TMP, name)
+    open(script, 'w').write(f"import sys\nsys.path.insert(0, {HERE!r})\nfrom forge import Forge\nf = Forge('box', {out!r})\nf.box('Base', 'A', (-1, 1), (-1, 1), (0, 1))\nf.save(bake=False)\n")
+    run(script)
+    code, text = run(os.path.join(HERE, 'export.py'), out, '--preset', preset, '--unit', '.35', blend=os.path.join(out, 'box.blend'))
+    if preset == 'nothing':
+        return name, code != 0 and 'say which engine' in text, 'wanted a refusal'
+    path = os.path.join(out, 'box.glb' if preset == 'gltf' else 'box.fbx')
+    open(script, 'w').write(f"import bpy\nbpy.ops.wm.read_factory_settings(use_empty=True)\nbpy.ops.import_scene.{'gltf' if preset == 'gltf' else 'fbx'}(filepath={path!r})\nbpy.context.view_layer.update()\n"
+                            "p = [o.matrix_world @ v.co for o in bpy.context.scene.objects if o.type == 'MESH' for v in o.data.vertices]\n"
+                            "print('SIZE', *[round(max(q[i] for q in p) - min(q[i] for q in p), 2) for i in range(3)], round(min(q[2] for q in p), 2) + 0)\n")
+    code, text = run(script)
+    wanted = 'SIZE 2.0 2.0 1.0 0.0' if preset == 'roblox' else 'SIZE 0.7 0.7 0.35 0.0'
+    return name, wanted in text, 'wanted ' + wanted + ('' if wanted in text else text[-400:])
+
+
 with ThreadPoolExecutor(3) as pool:      # three Blenders at a time keeps the PC usable
-    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(room, i) for i in ROOM.items()] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')]))
+    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(room, i) for i in ROOM.items()] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
 for name, ok, detail in results:
     print('PASS' if ok else 'FAIL', name, '-', detail)
 bad = sum(not ok for _, ok, _ in results)

@@ -4,7 +4,7 @@
     blender -b FILE.blend -P coplanar.py -- --gap 0.004 NAME      how close counts as the same place (default .001)
 
 Samples every face, drops a ray onto it and looks for a second surface within the gap.
-Prints the worst spots in Roblox axes (x, up, out) and exits 1 if there are any.
+Prints the worst spots as (x, up, out) and exits 1 if there are any.
 """
 import sys
 import bpy

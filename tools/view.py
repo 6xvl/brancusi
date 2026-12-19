@@ -1,9 +1,9 @@
-"""Pictures the way Roblox draws: only the front of each face.
+"""Pictures the way a game engine draws: only the front of each face.
 
     blender -b FILE.blend -P view.py -- OUTDIR [--shots front,side,back,under,corner] [--colors Frame=e9dfc9,Rail=228c84]
             [--cam NAME:x,y,z:tx,ty,tz[:lens]]... [--person] [--close] [--pink] [--screen Screen=ui.png,...] [--floor 1b2c44]
 
-Cameras use the .blend's axes: front is -Y, up is Z (Roblox x, y, z is written x, -z, y here). --person adds a 5 stud body.
+Cameras use the .blend's axes: front is -Y, up is Z (a plan's x, y up, z is written x, -z, y here). --person adds a 5 stud body.
 Maps made by paintkit.py (NAME_color.png ... beside the .blend) are used when they are there.
 --screen shows a picture on a group whose faces have their own 0..1 UV (monitors, signs). --floor colours the ground.
 --close: the way a player walks round it: 8 sides at eye height, top and underneath, and the front and back cut into squares seen
@@ -11,7 +11,8 @@ from 3 studs. Everything lands on close.png in one sheet; open the single pictur
 --pink: everything behind the model glows pink and nothing is lit. Use it from INSIDE a closed room with --cam: pink = a gap.
 For a snap kit the floor, ceiling and openings are closed for you. Prints the pixel count and exits 1 if there is any.
 """
-import json, math, os, sys
+import json, math, os, sys, warnings
+warnings.filterwarnings('ignore', category=DeprecationWarning)      # keeps the log short
 import bpy
 import numpy as np
 from mathutils import Vector

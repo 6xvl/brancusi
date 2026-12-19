@@ -2,9 +2,11 @@
 import os, sys
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
-from paintkit import font
+from paintkit import font, fonts, use_font
 OUT, K = sys.argv[1], 2
-F = lambda s, b=True: font(s * K, b)
+BOLD = use_font('Malgun Gothic Bold', 'Apple SD Gothic Neo Bold', 'Noto Sans CJK KR Bold', 'NanumGothic Bold', text='편의점 커피')      # a till's software: one plain sans, two weights
+PLAIN = BOLD.replace('Bold', 'Regular') if BOLD.replace('Bold', 'Regular') in fonts() else BOLD
+F = lambda s, b=True: font(s * K, BOLD if b else PLAIN)
 INK, PAPER, TEAL, SOFT, LINE = '#1d2b2a', '#f5f3ec', '#1f7a72', '#e4efec', '#cfd8d4'
 
 

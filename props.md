@@ -5,7 +5,7 @@ The order of work is in `SKILL.md`. This page is what to use at each step.
 `tools/forge.py` builds them, `examples/crate.py` is the smallest complete script, `examples/shelf/model.py` the largest
 (written before forge.py existed; copy its construction, not its helper functions).
 
-1 unit = 1 stud, floor at z 0, front is -Y. A Roblox character is about 5 studs tall.
+A person is 5 units tall, floor at z 0, front is -Y. One unit is also called a stud here (the Roblox unit).
 
 ## First question for every piece: is it one thing in real life?
 
@@ -74,7 +74,7 @@ About 4-6 thousand triangles for a large piece of furniture was fine.
 
 ## Colour groups
 
-The second argument (`'Frame'`, `'Wood'`, `'Rail'`) is the group: one group = one mesh = one `Color` in Roblox. Split by what
+The second argument (`'Frame'`, `'Wood'`, `'Rail'`) is the group: one group = one mesh = one colour. Split by what
 someone would want to recolour. `Glass` and `Led` stay untextured.
 
 The colour map is clear where the paint is and covers only dirt, bare metal and dark holes. Check the printed "covered" number:
@@ -82,7 +82,7 @@ a few percent is right, 90 means you painted the colour in and it cannot be reco
 
 ## Painting
 
-`tools/paintkit.py`; every map and its rules are in `studio.md`.
+`tools/paintkit.py`; every map and its rules are in `engines.md`.
 
 - Wear has a cause: dirt in corners (`p.ao`), worn edges (`p.edge`), scuffs near the floor. Too much reads as smudges: white
   furniture suffers most. For new-looking goods keep corner shading only.
@@ -96,6 +96,26 @@ a few percent is right, 90 means you painted the colour in and it cannot be reco
 - Loose goods in a bin (beans, sweets, coins): one block with the pieces painted by nearest point, see the beans in
   `examples/coffee/paint.py`, and a few dozen real ones on top.
 - Clear tubs vanish in pictures and in the game, so the lid seems to float. Give them corner posts or a rim, and fill them up.
+
+## Lettering: choose the font for the object
+
+Ask what the thing is, who made it and where it stands, and look at the lettering in your photos. Then choose a font of that kind.
+
+| Object | Kind of lettering |
+|---|---|
+| Appliance, till, electronics, safety label | plain sans, medium or bold |
+| Receipt, meter, ticket, serial plate | monospaced or narrow sans |
+| Shop sign, vending machine, price tag | heavy or rounded sans, readable from far |
+| Cafe, bakery, menu board, gift shop | warm serif, script or hand lettering |
+| Old, rich or official: hotel, library, museum | classic serif |
+| Crate, garage, army, factory | stencil or condensed bold |
+| Toy, arcade, sweets, children | fat, round and playful |
+| Horror, abandoned | the normal font for that object, worn by the paint; not a "scary" font |
+
+- `python tools/paintkit.py "TEXT" fonts.png` shows the text in the installed fonts that can write it. Add a word (`"TEXT" fonts.png serif`) to see
+  only fonts with that in their name. Look once, choose, then put two or three names in `use_font(..., text="TEXT")` so it also works elsewhere.
+- One font per object, at most two (`label(..., name="...")`): one for the name, one for small print. Props of the same shop share theirs.
+- Nothing installed suits it? Take the closest and say so. Do not download a font without asking, and do not copy a brand's lettering.
 
 ## `audit.py`
 
@@ -123,8 +143,8 @@ each other fail as flicker: audit them one at a time with `--only`.
 ## Fitting into the game
 
 - Keep child names, attributes and attachments the code uses. Grep for them first.
-- The pivot is the bottom middle **at floor level**. If the old template sat .2 into the floor, set `PivotOffset` on the new
-  one, and test that the lowest visible point is at 0 for every piece. A sunk shelf is easy to miss.
+- The pivot is the bottom middle **at floor level**. If the old template sat .2 into the floor, move the pivot of the new
+  one (Roblox: `PivotOffset`), and test that the lowest visible point is at 0 for every piece. A sunk shelf is easy to miss.
 - "Only the lowest point touches" is not enough for buildings: a house can float while its steps stand on the ground. Test
   every wall against the ground below it.
 - Decimating a mesh whose faces are split: weld by position first, or it tears.
@@ -136,7 +156,7 @@ A model that looks fine in one far picture often falls apart when the player wal
 
 `view.py -- OUT --close` walks round the prop: 8 sides at eye height, top, underneath, and the front and back in squares from 3 studs,
 all on one `close.png`. Read the whole sheet before showing anything. For each square ask: would I know what this is? does any
-piece look like a box stuck on? does it float? is an edge raw, a texture smeared or empty? Then do the same in Studio after the swap.
+piece look like a box stuck on? does it float? is an edge raw, a texture smeared or empty? Then do the same in the engine after the swap.
 
 ## Props together in a room
 
@@ -149,14 +169,14 @@ pieces of each prop first. It does not know what is in the way: check by eye tha
 door can swing open, and that things lie the way gravity leaves them.
 
 No hand marks on frosted glass, they look generated. Frost is an even milky layer, a little thicker at the edges, hiding
-what is inside. Clothes need `DoubleSided` on the part in Roblox.
+what is inside. Clothes need a double-sided material (Roblox: `DoubleSided` on the part).
 
 ## Swapping a remade prop into a finished room
 
 1. Rebuild the old merged piece without the replaced objects. If hidden faces were trimmed, rebuild the **walls** too: the wall behind a removed object has a hole.
 2. Export each new piece centred, with a list of its position and size. After loading, compare every size with the list.
 3. Delete by the old names, then check for leftovers: a piece that ended up empty is missing from the new export and stays in the game.
-4. A flat sign or frosted pane that shows plain grey although its picture loads: put the picture in `TextureID` and remove the `SurfaceAppearance`. This fixed it once; the cause is not known.
+4. Roblox: a flat sign or frosted pane that shows plain grey although its picture loads: put the picture in `TextureID` and remove the `SurfaceAppearance`. This fixed it once; the cause is not known.
 5. A prop resting at exactly the shelf's height can flicker. Drop the shelf .015.
 6. Doors: move the hinge in every script that swings it, pose the door open in edit mode, look from both sides, then shut it.
 

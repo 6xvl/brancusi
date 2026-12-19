@@ -1,7 +1,7 @@
 """blender -b --factory-startup -P shirt.py -- OUTDIR      a staff shirt on a wooden hanger on a short rail
 
 Clothes that look like clothes: cut flat like real cloth, dropped onto the hanger by the cloth simulation, frozen, thinned, given a
-thickness. Hand-shaped ones looked like bottles. Change `seed` for other folds. Set DoubleSided on the part in Roblox."""
+thickness. Hand-shaped ones looked like bottles. Change `seed` for other folds. Give it a double-sided material in the engine."""
 import math, os, random, sys
 import bmesh, bpy
 from mathutils import Matrix, Vector

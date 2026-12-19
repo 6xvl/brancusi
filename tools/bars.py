@@ -1,11 +1,11 @@
-"""Reusable building pieces for Roblox: straight bars that stretch, one-piece corners that snap on.
+"""Reusable building pieces: straight bars that stretch, one-piece corners that snap on.
 
     python bars.py pieces --out DIR            every piece in PIECES, as Kit.fbx + kit.json
     python bars.py pieces --out DIR --only FrameStraight,FrameCorner
     python bars.py pieces --out DIR --render   also kit.png, the pieces laid out on the floor
     python bars.py list                        names, sizes and bevels
 
-Axes are the Roblox ones: x = length, y = up, z = out. The good side of a piece faces +z (corners: +x and +z).
+Axes: x = length, y = up, z = out. The good side of a piece faces +z (corners: +x and +z).
 Straights are 4 studs long along x and only their long edges are bevelled, so stretching x never deforms them.
 Each mesh is centred on its own box. Edit PIECES to add one. Needs Blender 5.x (--blender or BLENDER).
 """
@@ -117,7 +117,7 @@ def build(name):
     spec = PIECES[name]
     points, faces = shape(*spec)
     mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata([(x, -z, y) for x, y, z in points], [], faces)      # Roblox axes to Blender's
+    mesh.from_pydata([(x, -z, y) for x, y, z in points], [], faces)      # y up to Blender's z up
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     bm = bmesh.new()
@@ -168,7 +168,7 @@ def render(objects, path):
     scene = bpy.context.scene
     mat = bpy.data.materials.new('grey')
     mat.use_nodes = True
-    mat.use_backface_culling = True      # Roblox draws one side only
+    mat.use_backface_culling = True      # engines draw one side only
     mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.35, .36, .38, 1)
     x = z = row = 0
     for obj in objects:

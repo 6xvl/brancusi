@@ -5,7 +5,7 @@
 Writes Kit.fbx (the pieces, once each), kit.blend, assembled.blend (to render and audit), place.json (for place.luau).
 Exits 1 if two neighbours do not meet exactly: same outline, same shading, same texture column.
 
-Axes are Roblox's: x along the wall, y up, z out of the wall toward the viewer. 1 unit = 1 stud. Plan format: snap-kits.md.
+Axes: x along the wall, y up, z out of the wall toward the viewer. 1 unit = 1 stud. Plan format: snap-kits.md.
 
 Why joints cannot show: every piece starts and ends on the same outline, the same normals and texture column 0.
 An 8 stud piece shows one whole tile. All others run the texture out and back (0..half..0). Any piece fits any other.

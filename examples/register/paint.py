@@ -4,8 +4,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
 import layout as L
-from paintkit import Paint, font
+from paintkit import Paint, font, use_font
 p = Paint('pos', sys.argv[1])
+use_font('Malgun Gothic Bold', 'Apple SD Gothic Neo Bold', 'Noto Sans CJK KR Bold', 'NanumGothic Bold', text='편의점 커피')      # office machine: plain bold sans on keys and labels
 DENSE = 560      # texture pixels per stud on the lettered parts
 ALL = sorted(set(p.names.values()))
 like = lambda *s: p.part(*[n for n in ALL if n.startswith(s)])

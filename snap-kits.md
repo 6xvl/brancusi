@@ -20,7 +20,7 @@ Corners are always **one mesh**, rounded a little (.15 inside, .25 outside). Two
 
 ## The plan
 
-See `examples/house.json`. Coordinates are Roblox x and z in studs; the plan's 0, 0 is the building's origin.
+See `examples/house.json`. Coordinates are x and z with y up, in units (a person is 5 tall); the plan's 0, 0 is the building's origin.
 
 | Key | Meaning |
 |---|---|
@@ -44,7 +44,7 @@ openings at least 2. Rests under 2.8 studs get their own short piece. That is on
 stud longer than the inside, so the two can differ: if the piece count goes up, try moving the opening by half a stud.
 
 **Floor and ceiling** are yours to add (`forge.py` `box`, one per room, or plain invisible-collider floors with a built-in material
-in Studio). Top of the floor at 0, underside at -.3, edges to the middle of the walls and through the doorway. Never end it at
+in the engine). Top of the floor at 0, underside at -.3, edges to the middle of the walls and through the doorway. Never end it at
 -.02: walls and frames end there and it flickers. Same for the ceiling, from 10 up. Audit these solids in their own file,
 because `--sheets` skips the checks for solids.
 
@@ -61,24 +61,26 @@ coping over it.
 ## Check
 
 ```bash
-$B -b --factory-startup -P $T/snapkit.py -- plan.json OUT                    # all joints exact
+$B -b -P $T/snapkit.py -- plan.json OUT                    # all joints exact
 $B -b OUT/assembled.blend -P $T/audit.py -- --sheets                         # flicker
 $B -b OUT/assembled.blend -P $T/view.py -- OUT/pink --pink --cam ROOM:eye:target:14     # stand in each room, look all 4 ways
 $B -b OUT/assembled.blend -P $T/view.py -- OUT/shots --cam out:-14,-42,14:12,-10,3:30 --cam room:22,-3,5.5:4,-20,4.5:20
 ```
 
-Cameras use Blender axes: Roblox (x, y, z) is written x, -z, y. Look at one inside corner, one outside corner, one door foot and
+Cameras use Blender axes: the plan's (x, y, z) is written x, -z, y. Look at one inside corner, one outside corner, one door foot and
 one window from close by as well.
 
 ## Wall texture
 
-Plain walls: built-in `Material` + `Color`, or a `MaterialVariant`. An own texture is one 8 stud tile that wraps left to right,
+Plain walls: a material of the engine (Roblox: built-in `Material` + `Color`, or a `MaterialVariant`). An own texture is one 8 stud tile that wraps left to right,
 0 to 1 from floor to ceiling, with the colour map clear so it can be recoloured. Make its noise wrap: the left edge has to carry
 on into the right one. Trim textures run along the outline the same way.
-Wood grain does not turn on a one-piece corner: use paint there. Built-in Brick repeats every 8 studs from the top left corner
-of each part, see `studio.md`.
+Wood grain does not turn on a one-piece corner: use paint there. Roblox's built-in Brick repeats every 8 studs from the top left corner
+of each part, see `roblox.md`.
 
-## Into Studio, and changing it later
+## Into the engine, and changing it later
+
+Unity, Unreal, Godot: see "Buildings" in `engines.md`. The rest of this section is Roblox.
 
 1. The user's yes, then upload `Kit.fbx`. Put the meshes in one folder in `ServerStorage`, named as in the kit.
 2. Paste `tools/place.luau` into `execute_luau` and call `Kit.build(json, folder, origin, looks)`. It returns the model
