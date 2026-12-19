@@ -1,0 +1,87 @@
+"""python test_tools.py      proves the checks still catch the mistakes they were written for. About 30 s.
+
+Run it after changing any tool here. Every bad case must FAIL for the named reason, every good one must pass.
+"""
+import json, os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLENDER = os.environ.get('BLENDER') or shutil.which('blender') or sys.exit('Blender not found: put it on PATH or set BLENDER')
+ROOM = {                                                    # two props in one room: name -> (second prop, wanted line)
+    'stands': ('(0,0,1)', None), 'pushed in': ('(0,0,.6)', 'clash'), 'hangs in air': ('(0,0,1.2)', 'loose'), 'same place': ('(.03,0,.06)', 'clash')}
+TMP = tempfile.mkdtemp(prefix='brancusi_')
+HOUSE = os.path.join(HERE, '..', 'examples', 'house.json')
+
+# each one is a small model with one mistake in it
+PROPS = {
+    'good':     ('', None),
+    'butted':   ("f.box('Extra','A',(1,2),(-.5,.5),(0,1),0)", 'razor'),                        # raw cube, no bevel
+    'floating': ("f.box('Extra','A',(1.05,1.4),(-.2,.2),(.5,.8))", 'floating'),                # .05 studs off the thing that holds it
+    'flicker':  ("f.box('Extra','B',(-.5,.5),(-1,0),(.2,.6))", 'flicker'),                     # front face level with the box's front
+    'hole':     ("o=f.box('Extra','A',(2,3),(-.5,.5),(0,1))\nimport bmesh\nb=bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b,geom=[max(b.faces,key=lambda q:q.calc_area())],context='FACES'); b.to_mesh(o.data)", 'holes'),
+    'flipped':  ("o=f.box('Extra','A',(2,3),(-.5,.5),(0,1))\no.data.flip_normals()", 'see-through'),
+    'glued frame': ("f.box('L','Trim',(2,2.3),(-.1,.1),(0,4))\nf.box('R','Trim',(4,4.3),(-.1,.1),(0,4))\nf.box('T','Trim',(2.02,4.28),(-.1,.1),(3.75,4.05))", 'glued'),      # a door frame out of three bars
+    'glued handle': ("f.box('A','Trim',(-.1,.1),(-1.3,-.95),(.1,.25))\nf.box('B','Trim',(-.1,.1),(-1.3,-.95),(.75,.9))\nf.box('G','Trim',(-.1,.1),(-1.4,-1.25),(.08,.92))", 'glued'),
+    'split bar': ("f.box('A','Trim',(2,4),(-.1,.1),(0,.2))\nf.box('B','Trim',(3.98,6),(-.1,.1),(0,.2))", 'glued'),
+    'hinge on plate': ("f.box('Kick','Metal',(-.9,.9),(-1.03,-.98),(.1,.6),.006)\nf.box('Leaf','Metal',(-.95,-.7),(-1.036,-.97),(.3,.95),.006)", None),
+    'product':  ("import loops as q\nq.plate(f,'Lid','Trim',q.flat(0,0),1.6,1.6,.2,.98,1.2,.04)\nq.grille(f,'Grille','Metal',q.flat(0,0),1.2,1.2,1.19,1.23,3,9,.06,(.8,.5),.005)\nq.housing(f,'Spout','Dark',q.upright(0,-1,0),[(0,.6,.5,.4,.08,-.02),(0,.6,.5,.4,.08,.2),(0,.6,.4,.3,.06,.24)])\nq.tube(f,'Cord','Dark',[(.5,.95,.5),(.5,1.3,.45),(.6,1.4,.1),(1,1.5,.04)],.04)", None),
+    'one-piece': ("import loops\nloops.run(f,'Frame','Trim',[(2,0),(2,4),(4,4),(4,0)],[(0,-.1),(.3,-.1),(.3,.1),(0,.1)],False,.015)\nloops.slab(f,'Door','Door',loops.rr(5,7,0,4,.05),loops.rr(5.4,6.6,2,3.6,.05),(-.1,.1))\nloops.bar(f,'Handle','Metal',[(0,-.95,.2),(0,-1.3,.2),(0,-1.3,.9),(0,-.95,.9)],.05)", None),
+    'round':    ("f.lathe('Extra','B',(0,0),[(0,.99),(.7,.99),(.78,1.03),(.8,1.1),(.78,1.17),(.7,1.21),(0,1.22)])\nf.taper('Leg','B',(1.5,0,.2,.2,0),(.95,0,.3,.3,.9))", None),      # turned and tapered parts come out closed
+    'pan':      ("f.pan('Extra','B',(-.9,.9),(-.9,.9),(.99,1.2))", None),                      # folded sheet: its rim must not be a knife edge
+}
+
+
+def run(script, *args, blend=None):
+    cmd = [BLENDER, '-b'] + ([blend] if blend else ['--factory-startup']) + ['--python-exit-code', '3', '-P', script, '--', *args]
+    done = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
+    return done.returncode, done.stdout + done.stderr
+
+
+def prop(item):
+    name, (extra, reason) = item
+    script = os.path.join(TMP, name + '.py')
+    open(script, 'w').write(f"import sys\nsys.path.insert(0, {HERE!r})\nfrom forge import Forge\nf = Forge({name!r}, {TMP!r})\n"
+                            f"f.box('Base', 'A', (-1, 1), (-1, 1), (0, 1))\n{extra}\nf.save(bake=False)\n")
+    code, text = run(script)
+    if code:
+        return name, False, text[-600:]
+    code, text = run(os.path.join(HERE, 'audit.py'), blend=os.path.join(TMP, name + '.blend'))
+    failed = [l.split()[1] for l in text.splitlines() if l.startswith('FAIL')]
+    return name, (code == 0 and not failed) if reason is None else (code == 1 and reason in failed), f'wanted {reason or "pass"}, got {failed or "pass"}' + ('' if code < 2 else text[-600:])
+
+
+def room(item):
+    name, (move, reason) = item
+    script = os.path.join(TMP, 'room ' + name + '.py')
+    blend = os.path.join(TMP, 'room ' + name + '.blend')
+    cup = "bpy.ops.mesh.primitive_cone_add(radius1=.4, radius2=.5, depth=1, location=(0,0,.5))\n"
+    open(script, 'w').write("import bpy\nbpy.ops.wm.read_factory_settings(use_empty=True)\n" + cup + "bpy.context.object['item'] = 'cup'\n" + cup + "bpy.context.object['item'] = 'cup'\n" +
+                            f"bpy.context.object.location += __import__('mathutils').Vector({move})\nbpy.ops.wm.save_as_mainfile(filepath={blend!r})\n")
+    code, text = run(script)
+    if code:
+        return 'room ' + name, False, text[-600:]
+    code, text = run(os.path.join(HERE, 'room.py'), blend=blend)
+    failed = [l.split()[1] for l in text.splitlines() if l.startswith('FAIL')]
+    return 'room ' + name, (code, failed) == ((0, []) if reason is None else (1, [reason])), f'wanted {reason or "pass"}, got {failed or "pass"}' + ('' if code < 2 else text[-600:])
+
+
+def kit(mode):
+    out = os.path.join(TMP, 'kit_' + mode)
+    plan = HOUSE
+    if mode in ('short', 'crowded'):      # a short rest gets its own exact piece; an opening running into the corner is refused
+        data = json.load(open(HOUSE))
+        data['openings'][0]['x'] = 5.5 if mode == 'short' else 2.5
+        plan = os.path.join(TMP, mode + '.json')
+        json.dump(data, open(plan, 'w'))
+    code, text = run(os.path.join(HERE, 'snapkit.py'), plan, out, *(['--sabotage', mode] if mode in ('gap', 'texture', 'shade') else []))
+    wanted = {'good': 'all joints exact', 'short': 'all joints exact', 'crowded': 'too close to the corner'}.get(mode, 'SEAMS SHOW')
+    return 'kit ' + mode, (code == 0) == (mode in ('good', 'short')) and wanted in text, text[-300:] if wanted not in text else wanted
+
+
+with ThreadPoolExecutor(3) as pool:      # three Blenders at a time keeps the PC usable
+    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(room, i) for i in ROOM.items()] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')]))
+for name, ok, detail in results:
+    print('PASS' if ok else 'FAIL', name, '-', detail)
+bad = sum(not ok for _, ok, _ in results)
+print(f'{len(results) - bad} of {len(results)} passed')
+sys.exit(1 if bad else 0)
