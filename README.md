@@ -19,6 +19,13 @@ Ask for a model and it works like a careful modeller:
 
 It also makes buildings as a snap-on kit from a floor plan, with joints that do not show.
 
+Trees, plants and hair come in three looks. You do not need to know any modelling words: it picks the look that fits your game, or asks you
+"realistic, cartoon or retro?".
+
+![The same tree realistic, cartoon and retro](examples/tree-looks.jpg)
+![The same haircut realistic, cartoon and retro](examples/hair-looks.jpg)
+![A decorated Christmas tree, whole and close](examples/christmas-tree.jpg)
+
 | | |
 |---|---|
 | ![Shop register](examples/register-closeups.jpg) | ![Shelf and glass case](examples/furniture-closeups.jpg) |
@@ -70,7 +77,7 @@ In Claude Code you can also type `/brancusi ramen cooker`. Nothing is uploaded a
 - It works best with a model that can see pictures. Others can build and run the checks, but you have to look at the renders for them.
 - It needs a way to find photos, such as a browser or web search. Without one it asks you for pictures.
 - The agent picks the lettering to suit the object, from the fonts on your computer. The Korean examples need a font with Korean letters.
-- It does not make characters, rigs or animations.
+- It does not make characters, rigs or animations. It does make hair, but hair that stays still.
 - Made and tested with Claude Code on Windows. Other agents, Mac and Linux should work but have not been tested.
 
 Your own paths and preferences can go in `local/local.md`. Git ignores that folder.

@@ -1,14 +1,17 @@
 """Pass or fail for a model, before anyone is shown a picture of it.
 
-    blender -b FILE.blend -P audit.py -- [--only NAME,NAME] [--skip NAME,NAME] [--hang floor|wall|ceiling] [--sheets] [--fit FIT.json] [--jointed NAME,NAME]
+    blender -b FILE.blend -P audit.py -- [--only NAME,NAME] [--skip NAME,NAME] [--hang floor|wall|ceiling] [--sheets] [--fit FIT.json] [--jointed NAME,NAME] [--show NAME:SHARE,...] [--crisp NAME,NAME]
 
 holes      open edges, after welding by position (--sheets: the model is made of open sheets, e.g. a snap kit)
 see-through  rays from 26 sides; engines draw only fronts, so a back seen first is a hole or a flipped face
 flicker    two surfaces in the same place facing the same way, also between different objects
-razor      outside edges with no bevel
+razor      outside edges with no bevel. --crisp Hair = that group has hard edges on purpose (retro, PSX)
 floating   parts that touch nothing which leads to the floor (or wall, or ceiling). Front is -Y, up is Z
 glued      bars butted into a frame, door or handle that should be ONE mesh: flush on both sides and meeting at a corner, a T or
            end to end. --jointed Wood = that group really is made of separate boards (a crate, a pallet). Straight to the axes only
+buried     a part that nobody can see because it sits inside others (not glass, not a pile of the same group). --show Bauble:.6 = every loose piece of the group Bauble must be at least
+           60% outside the solid parts: use it for decoration, buttons, labels, fruit
+cards      leaf cards (f.cards) are open on purpose: only flicker and floating look at them
 fit        FIT.json: {"max_size": [w, d, h], "slots": [{"at": [x, y, z], "size": [w, d, h]}]}; at = middle of the slot's bottom
 Put glass and light panels in --skip only if they are meant to be open. Exits 1 on any FAIL.
 """
@@ -28,7 +31,7 @@ def option(name, default=None):
 only, skip = [set(filter(None, option(o, '').split(','))) for o in ('--only', '--skip')]
 objects = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.hide_render and (not only or o.name in only) and o.name.split('.')[0] not in skip and o.name not in skip]
 assert objects, 'no meshes to check'
-failed = []
+failed, crisp = [], set(option('--crisp', '').split(','))
 
 
 def result(name, bad, detail=''):
@@ -38,6 +41,8 @@ def result(name, bad, detail=''):
 
 
 whole, owner = bmesh.new(), []
+leaves = [o for o in objects if 'cards' in o]
+objects = [o for o in objects if 'cards' not in o] + leaves      # solid parts first
 edge_len = holes = 0
 sharp = []
 hole_names = []
@@ -49,7 +54,7 @@ for o in objects:
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
     bm.normal_update()
-    n = sum(len(e.link_faces) == 1 for e in bm.edges)
+    n = 0 if o in leaves else sum(len(e.link_faces) == 1 for e in bm.edges)
     if n:
         holes += n
         hole_names.append(f'{o.name}:{n}')
@@ -57,7 +62,7 @@ for o in objects:
         if len(e.link_faces) == 2:
             l = e.calc_length()
             edge_len += l
-            if e.is_convex and e.calc_face_angle(0) > math.radians(60) and min(f.calc_area() for f in e.link_faces) > 1e-4:
+            if 'round' not in o and o.name.split('.')[0] not in crisp and e.is_convex and e.calc_face_angle(0) > math.radians(60) and min(f.calc_area() for f in e.link_faces) > 1e-4:
                 sharp.append(((e.verts[0].co + e.verts[1].co) / 2, sum((f.normal for f in e.link_faces), Vector()).normalized(), l, o.name))
     mesh = bpy.data.meshes.new('part')
     bm.to_mesh(mesh)
@@ -68,16 +73,20 @@ mesh = bpy.data.meshes.new('AUDIT')
 whole.to_mesh(mesh)
 verts = [v.co.copy() for v in mesh.vertices]
 faces = [tuple(p.vertices) for p in mesh.polygons]
-tree = BVHTree.FromPolygons(verts, faces)
+leaf_names = {o.name for o in leaves}
+tree = BVHTree.FromPolygons(verts, [p for p, n in zip(faces, owner) if n not in leaf_names] or faces)      # the solid parts only
 low, high = [Vector([f(v[i] for v in verts) for i in range(3)]) for f in (min, max)]
 size = high - low
+for o in leaves:
+    picture = os.path.join(os.path.dirname(bpy.data.filepath), o['cards'])
+    print('CARDS', o.name, len(o.data.polygons), 'faces, picture', o['cards'], '' if os.path.exists(picture) else 'NOT DRAWN YET')
 print('SIZE', [round(x, 3) for x in size], 'triangles', sum(len(f) - 2 for f in faces), 'objects', len(objects))
 
 if '--sheets' in args:
     print('SKIP holes, see-through, razor, floating: open sheets. Use snapkit.py and view.py --pink for those; audit solid parts in a file of their own')
 else:
     result('holes', holes, f'{holes} open edges ' + ' '.join(hole_names[:8]))
-    middle, radius, seen = (low + high) / 2, size.length, {}
+    middle, radius, seen, folds = (low + high) / 2, size.length, {}, 0
     for d in [Vector((x, y, z)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z]:
         u = d.orthogonal().normalized()
         v = d.cross(u)
@@ -86,6 +95,9 @@ else:
                 start = middle - d * radius + u * radius * (i / 47 - .5) + v * radius * (j / 47 - .5)
                 hit, normal, index, _ = tree.ray_cast(start, d)
                 if hit and normal.dot(d) > .05:
+                    if tree.ray_cast(hit + d * 1e-4, d, .04)[0] and folds < 5:
+                        folds += 1      # a few rays on the inner side of a bend in a thin wire: nobody can see that
+                        continue
                     seen.setdefault(owner[index], [0, hit])[0] += 1
     result('see-through', seen, ' '.join(f'{k}:{v[0]} rays near ({v[1].x:.2f}, {v[1].y:.2f}, {v[1].z:.2f})' for k, v in list(seen.items())[:6]))
 
@@ -144,7 +156,7 @@ if '--sheets' not in args:
             continue
         index = {v: i for i, v in enumerate(vs)}
         pts = [verts[i] for i in vs]
-        isles.append(dict(tree=BVHTree.FromPolygons(pts, [[index[i] for i in faces[k]] for k in fs]), faces=[[index[i] for i in faces[k]] for k in fs], pts=pts, name=owner[fs[0]],
+        isles.append(dict(leaf=owner[fs[0]] in leaf_names, tree=BVHTree.FromPolygons(pts, [[index[i] for i in faces[k]] for k in fs]), faces=[[index[i] for i in faces[k]] for k in fs], pts=pts, name=owner[fs[0]],
                           low=[min(p[i] for p in pts) for i in range(3)], high=[max(p[i] for p in pts) for i in range(3)]))
     TOUCH = .01
 
@@ -156,7 +168,7 @@ if '--sheets' not in args:
         for p, q in ((a, b), (b, a)):
             for point in p['pts'][::max(1, len(p['pts']) // 400)]:
                 near, normal, _, dist = q['tree'].find_nearest(point)
-                if dist < TOUCH or (point - near).dot(normal) < 0 and all(q['low'][i] < point[i] < q['high'][i] for i in range(3)):
+                if dist < TOUCH or not q['leaf'] and (point - near).dot(normal) < 0 and all(q['low'][i] < point[i] < q['high'][i] for i in range(3)):
                     return True
         return False
 
@@ -185,11 +197,35 @@ if '--sheets' not in args:
         for k in s['faces']:
             bm.faces.new([points[i] for i in k])
         box = math.prod(max(s['high'][i] - s['low'][i], 1e-6) for i in range(3))
-        s['bar'] = abs(bm.calc_volume()) > .7 * box and s['name'].split('.')[0] not in jointed and skin[s['name']] not in jointed
+        s['bar'] = not s['leaf'] and abs(bm.calc_volume()) > .7 * box and s['name'].split('.')[0] not in jointed and skin[s['name']] not in jointed
         bm.free()
     bars = [s for s in isles if s['bar']]
     joints = [(a, b) for i, a in enumerate(bars) for b in bars[i + 1:] if skin[a['name']] == skin[b['name']] and glued(a, b) and touching(a, b)]
     result('glued', joints, f'{len(joints)} joints ' + ' '.join(f"{a['name']} near ({', '.join(f'{(max(a['low'][i], b['low'][i]) + min(a['high'][i], b['high'][i])) / 2:.2f}' for i in range(3))})" for a, b in joints[:6]) if joints else '')
+
+    solid = [s for s in isles if not s['leaf']]
+
+    def inside(s, at):
+        """odd number of walls on the way out"""
+        d, count = Vector((.137, .211, .968)).normalized(), 0
+        for _ in range(60):
+            hit = s['tree'].ray_cast(at, d)[0]
+            if not hit:
+                break
+            count, at = count + 1, hit + d * 1e-4
+        return count % 2
+
+    must, hidden = {k: float(v) for k, v in (q.split(':') for q in option('--show', '').split(',') if q)}, []
+    unknown = set(must) - {s['name'].split('.')[0] for s in solid}
+    assert not unknown, f'--show: no such group {unknown}'
+    for s in solid:
+        group = s['name'].split('.')[0]      # glass hides nothing, and in a pile (beans, hair) some always lie under others
+        near = [q for q in solid if q is not s and 'Glass' not in q['name'] and (group in must or q['name'].split('.')[0] != group) and all(q['low'][i] < s['high'][i] and s['low'][i] < q['high'][i] for i in range(3))]
+        middles = [sum((s['pts'][i] for i in k), Vector()) / len(k) for k in s['faces'][::max(1, len(s['faces']) // 60)]]
+        out = 1 - sum(any(all(q['low'][i] < m[i] < q['high'][i] for i in range(3)) and inside(q, m) for q in near) for m in middles) / len(middles)
+        if out < must.get(s['name'].split('.')[0], .02):
+            hidden.append(f"{s['name']} at ({', '.join(f'{(a + b) / 2:.2f}' for a, b in zip(s['low'], s['high']))}) {out:.0%} outside")
+    result('buried', hidden, f'{len(hidden)} parts: ' + ' '.join(hidden[:6]) if hidden else '')
 
     hang = option('--hang', 'floor')
     held = [i for i, s in enumerate(isles) if (s['low'][2] < low.z + .03 if hang == 'floor' else s['high'][1] > high.y - .03 if hang == 'wall' else s['high'][2] > high.z - .03)]

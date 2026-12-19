@@ -1,4 +1,4 @@
-"""python test_tools.py      proves the checks still catch the mistakes they were written for. About 30 s.
+"""python test_tools.py      proves the checks still catch the mistakes they were written for. About a minute.
 
 Run it after changing any tool here. Every bad case must FAIL for the named reason, every good one must pass.
 """
@@ -27,6 +27,9 @@ PROPS = {
     'product':  ("import loops as q\nq.plate(f,'Lid','Trim',q.flat(0,0),1.6,1.6,.2,.98,1.2,.04)\nq.grille(f,'Grille','Metal',q.flat(0,0),1.2,1.2,1.19,1.23,3,9,.06,(.8,.5),.005)\nq.housing(f,'Spout','Dark',q.upright(0,-1,0),[(0,.6,.5,.4,.08,-.02),(0,.6,.5,.4,.08,.2),(0,.6,.4,.3,.06,.24)])\nq.tube(f,'Cord','Dark',[(.5,.95,.5),(.5,1.3,.45),(.6,1.4,.1),(1,1.5,.04)],.04)", None),
     'one-piece': ("import loops\nloops.run(f,'Frame','Trim',[(2,0),(2,4),(4,4),(4,0)],[(0,-.1),(.3,-.1),(.3,.1),(0,.1)],False,.015)\nloops.slab(f,'Door','Door',loops.rr(5,7,0,4,.05),loops.rr(5.4,6.6,2,3.6,.05),(-.1,.1))\nloops.bar(f,'Handle','Metal',[(0,-.95,.2),(0,-1.3,.2),(0,-1.3,.9),(0,-.95,.9)],.05)", None),
     'round':    ("f.lathe('Extra','B',(0,0),[(0,.99),(.7,.99),(.78,1.03),(.8,1.1),(.78,1.17),(.7,1.21),(0,1.22)])\nf.taper('Leg','B',(1.5,0,.2,.2,0),(.95,0,.3,.3,.9))", None),      # turned and tapered parts come out closed
+    'leaf cards': ("f.cards('Leaf','Leaves',[[((x,0,.9),(x+.4,0,.9)),((x,0,1.6),(x+.4,.2,1.6))] for x in (-.5,.1)],'leaf',(0,0,0))", None),      # open on purpose
+    'loose leaf': ("f.cards('Leaf','Leaves',[[((0,0,1.3),(.4,0,1.3)),((0,0,1.9),(.4,.2,1.9))]],'leaf',(0,0,0))", 'floating'),
+    'buried':   ("f.box('Extra','B',(-.2,.2),(-.2,.2),(.3,.6))", 'buried'),
     'pan':      ("f.pan('Extra','B',(-.9,.9),(-.9,.9),(.99,1.2))", None),                      # folded sheet: its rim must not be a knife edge
 }
 
@@ -95,8 +98,20 @@ def export(preset):      # the box is 2 units wide and 1 high: .7 and .35 m at -
     return name, wanted in text, 'wanted ' + wanted + ('' if wanted in text else text[-400:])
 
 
+def look(item):      # the example trees and haircuts still build and pass
+    folder, kind, options = item
+    out, name = os.path.join(TMP, folder + '_' + kind), dict(trees='oak', hair='hair', christmas_tree='tree')[folder]
+    code, text = run(os.path.join(HERE, '..', 'examples', folder, 'model.py'), out, kind, '--no-bake')
+    if not code:
+        code, text = run(os.path.join(HERE, 'audit.py'), *options, blend=os.path.join(out, name + '.blend'))
+    return f'{folder} {kind}', code == 0, 'wanted pass' if code == 0 else ' '.join(l for l in text.splitlines() if l.startswith(('FAIL', 'Error')))[:400]
+
+
+SHOW = ['--show', 'Red:.5,Gold:.5,Cream:.5']
+LOOKS = [('trees', 'real', []), ('trees', 'cartoon', []), ('trees', 'retro', ['--crisp', 'Leaves,Bark']), ('hair', 'real', []), ('hair', 'cartoon', []), ('hair', 'retro', ['--crisp', 'Hair,Head']),
+         ('christmas_tree', 'real', SHOW), ('christmas_tree', 'solid', SHOW + ['--crisp', 'Needles'])]
 with ThreadPoolExecutor(3) as pool:      # three Blenders at a time keeps the PC usable
-    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(room, i) for i in ROOM.items()] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
+    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
 for name, ok, detail in results:
     print('PASS' if ok else 'FAIL', name, '-', detail)
 bad = sum(not ok for _, ok, _ in results)

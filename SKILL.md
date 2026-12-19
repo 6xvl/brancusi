@@ -1,6 +1,6 @@
 ---
 name: brancusi
-description: "Make clean, finished-looking 3D models in Blender for any game engine (Roblox, Unity, Unreal, Godot, web): furniture, shelves, machines, signs, props, shops, houses and interiors, with no visible seams, gaps, flicker or floating parts, exported with a preset per engine. Buildings are a snap-on kit made from a floor plan. Also designs game screens and HUDs. Use whenever something must be modelled, remade, fixed or exported for a game. Triggers: 'model this', 'make a shelf / counter / display case', 'build a house', 'make a shop', 'modular kit', 'the cuts are obvious', 'there are gaps', 'it is floating', 'make it one mesh', 'this looks like slop', 'looks like AI', 'z-fighting', 'remake this prop', 'export to Unity', 'mockup for this UI'. Tools: forge.py and loops.py (shapes), snapkit.py (buildings), audit.py (pass/fail), room.py, view.py (renders), paintkit.py (textures), export.py (engines)."
+description: "Make clean, finished-looking 3D models in Blender for any game engine (Roblox, Unity, Unreal, Godot, web): furniture, machines, signs, props, shops, houses, trees, plants and hair (realistic, cartoon, PSX), with no visible seams, gaps, flicker or floating parts, exported with a preset per engine. Buildings are a snap-on kit made from a floor plan. Also designs game screens and HUDs. Use whenever something must be modelled, remade, fixed or exported for a game. Triggers: 'model this', 'make a shelf', 'make a tree', 'make hair', 'build a house', 'make a shop', 'modular kit', 'the cuts are obvious', 'there are gaps', 'it is floating', 'make it one mesh', 'this looks like slop', 'looks like AI', 'z-fighting', 'remake this prop', 'export to Unity', 'mockup for this UI'. Has tools for shapes, buildings, plants, hair, pass/fail checks, renders, textures and export."
 license: PolyForm Strict 1.0.0 with extra permissions, see LICENSE
 compatibility: Needs shell access, Blender 5 or newer, Python 3 with numpy and pillow. Works best with a model that can see pictures.
 ---
@@ -37,7 +37,7 @@ Nothing here belongs to one AI product. Use your own tools for each job: run com
 **0. One object per run.** Asked for a room, shop or set? List its objects, then do this whole recipe for each of them, biggest and
 most looked-at first. Never put a room's props in one script. Plain fillers (a carton, a bottle) may share one, but get the same look.
 
-**1. Find out the target and measure what is there.** Which engine (presets in `engines.md`) and which style? Look at the project, ask if it does not say. Size, slots, pivots, and the names and attributes the game's code reads. Write the limits as `fit.json`.
+**1. Find out the target and measure what is there.** Choose techniques yourself; ask the user only in everyday words, with a picture if you can. Which engine (presets in `engines.md`) and which style? Look at the project, ask if it does not say. Size, slots, pivots, and the names and attributes the game's code reads. Write the limits as `fit.json`.
 
 **2. Find photos of the real thing.** At least three searches, in the language of the country it comes from, asking for different things:
    the object where it is used (편의점 원두커피 머신), the product alone from the front and side, and one detail (the spout, the hinge, the back).
@@ -84,12 +84,13 @@ sharing a few good texture sheets between all pieces.
 | Furniture | `props.md` | `examples/crate.py` + `crate_paint.py`; `examples/shelf/` for construction |
 | Door, frame, window, handle | `props.md` | `examples/door.py` |
 | Clothes; broom or other simple retro prop | `props.md` | `examples/shirt.py`; `examples/broom.py` |
+| Tree, bush, plant, hair, fur | `plants-and-hair.md`: it tells you how to pick the look, the user never has to know the technique | `examples/trees/`, `christmas_tree/`, `hair/` |
 | House, shop, room, walls, trim | `snap-kits.md` | `examples/house.json` |
 | Texture maps, sizes, export for an engine | `engines.md` | `tools/export.py` |
 | Anything for Roblox | also `roblox.md` | `tools/frames.luau`, `tools/place.luau` |
 | Screen, HUD, sign text, price tag | `ui.md` | |
 
-Not covered: characters, rigging, animation.
+Not covered: characters (only their hair), rigging, animation.
 
 ## Rules that hold for every job
 
@@ -115,7 +116,7 @@ Two Blender bakes or renders at a time, not more.
 
 ```bash
 $B -b --python-exit-code 3 -P model.py -- out --no-bake     # shape only, seconds
-$B -b out/NAME.blend -P $T/audit.py -- --fit fit.json         # pass or fail. --jointed Wood for things really nailed from boards
+$B -b out/NAME.blend -P $T/audit.py -- --fit fit.json         # pass or fail. --jointed Wood for things really nailed from boards, --show Ball:.5 for decoration that must be seen
 $B -b out/NAME.blend -P $T/view.py -- out/v0 --close          # all sides and close-ups on one sheet: close.png
 $B -b --python-exit-code 3 -P model.py -- out               # the same with the bake
 python paint.py out                                           # textures (and the screen picture)

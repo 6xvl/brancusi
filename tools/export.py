@@ -10,7 +10,7 @@ gltf     DIR/NAME.glb in metres, everything inside
 All but roblox paint the --colors into the texture, so give the same list as to view.py. --unit = how many metres one model unit is
 (.28 = people 1.4 m to 1.5 m tall at 5 units, the size of a Roblox character; .35 = people 1.75 m tall). Engine steps: engines.md.
 """
-import json, os, sys, warnings
+import json, os, shutil, sys, warnings
 warnings.filterwarnings('ignore', category=DeprecationWarning)
 import bpy
 import numpy as np
@@ -36,6 +36,14 @@ role = {o: o.name.split('.')[0] for o in objects}
 unknown = (set(colours) | set(pictures)) - set(role.values())
 if unknown:
     sys.exit(f'no such colour group: {sorted(unknown)}, there is {sorted(set(role.values()))}')
+leafy = {role[o]: os.path.join(os.path.dirname(bpy.data.filepath), o['cards']) for o in objects if 'cards' in o}
+for group, path in leafy.items():
+    if group in colours:
+        sys.exit(f'{group}: leaf cards get their colours from spray() in paint.py, not from --colors')
+    if not os.path.exists(path):
+        sys.exit(f'{path} is missing: draw it with spray() in paint.py first')
+    if preset in ('unity', 'unreal'):
+        shutil.copy(path, folder)
 painted = os.path.exists(base + '_color.png')
 
 
@@ -118,7 +126,18 @@ def material(group):
     shader = n['Principled BSDF']
     plug = lambda out, into: l.new(out, shader.inputs[into])
     maps = None
-    if group in pictures:
+    if group in leafy:
+        shown = picture(n, os.path.join(folder, os.path.basename(leafy[group])) if preset in ('unity', 'unreal') else leafy[group])
+        plug(shown.outputs[0], 'Base Color')
+        if preset == 'gltf':      # rounded alpha = the exporter writes a cut-out, not slow blended glass
+            cut = n.new('ShaderNodeMath')
+            cut.operation = 'ROUND'
+            l.new(shown.outputs['Alpha'], cut.inputs[0])
+            plug(cut.outputs[0], 'Alpha')
+        else:
+            plug(shown.outputs['Alpha'], 'Alpha')
+        shader.inputs['Roughness'].default_value = .75
+    elif group in pictures:
         shown = picture(n, pictures[group])
         plug(shown.outputs[0], 'Base Color')
         plug(shown.outputs[0], 'Emission Color')
@@ -197,4 +216,4 @@ if preset != 'roblox':
     size = [round(s, 3) for s in size]
 print('EXPORT', preset, target, os.path.getsize(target) // 1024, 'KB, wide/deep/high', [round(s, 3) for s in size], 'studs' if preset == 'roblox' else 'metres')
 if preset in ('unity', 'unreal'):
-    print('MAPS', ', '.join(os.path.basename(f) for f in files.values()) or 'none')
+    print('MAPS', ', '.join(os.path.basename(f) for f in leafy.values()) + ' (cut-out),' if leafy else '', ', '.join(os.path.basename(f) for f in files.values()) or 'none')

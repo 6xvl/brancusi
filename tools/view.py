@@ -41,6 +41,28 @@ def linear(h):
     return [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c] + [1]
 
 
+def leaf(name, path):
+    """A leaf or hair card as an engine draws it: fronts only (f.cards gives every card two), cut out at half cover."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    n, l = mat.node_tree.nodes, mat.node_tree.links
+    shader = n['Principled BSDF']
+    shader.inputs['Roughness'].default_value, shader.inputs['Base Color'].default_value = .75, linear('3f6b3a')
+    if os.path.exists(path):
+        t, cut = n.new('ShaderNodeTexImage'), n.new('ShaderNodeMath')
+        t.image, cut.operation = bpy.data.images.load(path, check_existing=True), 'GREATER_THAN'
+        t.image.alpha_mode = 'CHANNEL_PACKED'
+        l.new(t.outputs['Color'], shader.inputs['Base Color'])
+        l.new(t.outputs['Alpha'], cut.inputs[0])
+        l.new(cut.outputs[0], shader.inputs['Alpha'])
+    side, geo, nothing = n.new('ShaderNodeMixShader'), n.new('ShaderNodeNewGeometry'), n.new('ShaderNodeBsdfTransparent')
+    l.new(geo.outputs['Backfacing'], side.inputs[0])
+    l.new(shader.outputs[0], side.inputs[1])
+    l.new(nothing.outputs[0], side.inputs[2])
+    l.new(side.outputs[0], n['Material Output'].inputs[0])
+    return mat
+
+
 def material(name, colour, textured=False, glass=False, glow=False, picture=None):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -103,7 +125,7 @@ for o, role in role_of.items():
         shown = old.node_tree.nodes.get('Principled BSDF') if old and old.node_tree else None
         own = list(shown.inputs['Base Color'].default_value) if shown and '_' in role else linear(PALETTE[roles.index(role) % len(PALETTE)])
         plain = role in ('Glass', 'Led')
-        mats[role] = material(role, linear(colours[role]) if role in colours else own, os.path.exists(base + '_color.png') and not plain and role not in pictures, role == 'Glass', role == 'Led', pictures.get(role))
+        mats[role] = leaf(role, os.path.join(os.path.dirname(bpy.data.filepath), o['cards'])) if 'cards' in o else material(role, linear(colours[role]) if role in colours else own, os.path.exists(base + '_color.png') and not plain and role not in pictures, role == 'Glass', role == 'Led', pictures.get(role))
     if not o.material_slots:
         o.data.materials.append(None)
     for s in o.material_slots:
@@ -111,6 +133,7 @@ for o, role in role_of.items():
         s.material = mats[role]
 unknown = set(colours) - set(roles)
 assert not unknown, f'no such colour group: {unknown}, there is {roles}'
+assert not any(role_of[o] in colours for o in objects if 'cards' in o), 'leaf cards get their colours from spray() in paint.py, not from --colors'
 corners = [o.matrix_world @ Vector(c) for o in objects for c in o.bound_box]
 low, high = [Vector([f(c[i] for c in corners) for i in range(3)]) for f in (min, max)]
 mid, size = (low + high) / 2, high - low
@@ -162,7 +185,7 @@ camera = bpy.data.objects.new('view', bpy.data.cameras.new('view'))
 scene.collection.objects.link(camera)
 scene.camera = camera
 use_gpu(scene)
-scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.transparent_max_bounces = (1, False, 24) if pink else (64, True, 24)
+scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.transparent_max_bounces = (1, False, 24) if pink else (64, True, 96 if any('cards' in o for o in objects) else 24)
 scene.view_settings.view_transform = 'Raw' if pink else 'Standard'
 scene.render.resolution_x, scene.render.resolution_y = 1400, 900
 camera.data.clip_start, camera.data.clip_end = .02, reach * 10

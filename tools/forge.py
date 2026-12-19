@@ -12,6 +12,7 @@ get no texture. copy() repeats a part without using more texture: every bolt, bo
 import json, math, os
 import bmesh, bpy
 import numpy as np
+from mathutils.bvhtree import BVHTree
 from mathutils import Matrix, Vector
 
 
@@ -31,10 +32,36 @@ def use_gpu(scene):
     scene.cycles.device = 'GPU' if cards else 'CPU'
 
 
+def _apart(strips, gap=.004, rounds=24):
+    """Moves sheets that lie in one and the same place away from each other: they would flicker."""
+    for turn in range(rounds):
+        points, tris, owner = [], [], []
+        for k, s in enumerate(strips):
+            base, wide = len(points), len(s[0])
+            points += [p for r in s for p in r]
+            for i in range(len(s) - 1):
+                for j in range(wide - 1):
+                    a = base + i * wide + j
+                    tris += [(a, a + 1, a + wide + 1), (a, a + wide + 1, a + wide)]
+                    owner += [k, k]
+        tree, move = BVHTree.FromPolygons(points, tris), {}
+        for (a, b, c), k in zip(tris, owner):
+            a, b, c = points[a], points[b], points[c]
+            n = (b - a).cross(c - a).normalized()
+            for u, v in ((1 / 3, 1 / 3), (.1, .1), (.8, .1), (.1, .8), (.45, .45), (.05, .45), (.45, .05)):
+                for _, m, other, _ in tree.find_nearest_range(a + (b - a) * u + (c - a) * v, .0013):
+                    if owner[other] < k and abs(m.dot(n)) > .998:
+                        move[k] = n * gap * (1 + .37 * (turn % 5)) * (-1 if turn % 2 else 1)
+        if not move:
+            break
+        strips = [[[p + move[k] for p in r] for r in s] if k in move else s for k, s in enumerate(strips)]
+    return strips
+
+
 class Forge:
     def __init__(self, name, out, clear=('Glass', 'Led'), res=2048):
         self.name, self.out, self.clear, self.res = name, os.path.abspath(out), clear, res
-        self.parts, self.copies, self.detail = [], [], {}
+        self.parts, self.copies, self.detail, self.leafy = [], [], {}, {}
         os.makedirs(self.out, exist_ok=True)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.scene = bpy.context.scene
@@ -143,6 +170,39 @@ class Forge:
             e.smooth = e.calc_face_angle(0) < math.radians(smooth)
         return self.finish(bm, name, group, 0)
 
+    def cards(self, name, group, strips, picture, centre, hollow=False):
+        """Leaf or hair cards: strips = lists of rows from foot to tip, a row = (left, right) or (left, middle, right) for a card that curves. Every card gets a back of its own with the same
+        lighting (engines light the back of a two-sided card from the wrong side: black patches). Cut out by the picture OUT/NAME_picture.png
+        (foot = its bottom edge, see spray in paintkit.py). centre = where the light seems to come out of the crown from: all normals
+        point away from it, so hundreds of flat cards shade like one soft volume. One centre and one picture per group.
+        hollow = people can look inside (hair seen from below or past the face): the insides are lit as insides."""
+        if group not in self.clear:
+            self.clear = (*self.clear, group)
+        self.leafy[group] = (f'{self.name}_{picture}.png', Vector(centre))
+        bm = bmesh.new()
+        uv, inner = bm.loops.layers.uv.new('UVMap'), bm.verts.layers.float.new('inner')
+        sides, strips = [], _apart([[[Vector(p) for p in r] for r in s] for s in strips])
+        for s in strips:      # the back sits a hair behind the front: in one and the same place they would hide each other
+            gaps = [(s[i][-1] - s[i][0]).cross(s[min(i + 1, len(s) - 1)][0] - s[max(i - 1, 0)][0]).normalized() * .003 for i in range(len(s))]
+            sides += [(s, 1), ([[p - g for p in r] for r, g in zip(s, gaps)], -1)]
+        for rows, way in sides:
+            v = [[bm.verts.new(p) for p in r] for r in rows]
+            for p in [p for r in v for p in r]:
+                p[inner] = hollow and way < 0
+            last = len(v[0]) - 1
+            for i, j in [(i, j) for i in range(len(v) - 1) for j in range(last)]:
+                for corners in (((j, i), (j + 1, i), (j + 1, i + 1)), ((j, i), (j + 1, i + 1), (j, i + 1))):      # both sides cut along the SAME diagonal, or the back pokes through the front
+                    for loop, at in zip(bm.faces.new([v[k][side] for side, k in corners[::way]]).loops, corners[::way]):
+                        loop[uv].uv = (at[0] / last, at[1] / (len(v) - 1))
+        mesh = bpy.data.meshes.new(name)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.scene.collection.objects.link(obj)
+        obj['group'], obj['pid'] = group, len(self.parts) + 1
+        self.parts.append(obj)
+        return obj
+
     def copy(self, obj, move=(0, 0, 0), mirror=False):
         """mirror = mirrored across x = 0 first, then moved."""
         o = obj.copy()
@@ -188,9 +248,15 @@ class Forge:
             obj = bpy.data.objects.new(group, mesh)
             self.scene.collection.objects.link(obj)
             bpy.context.view_layer.objects.active = obj
-            mod = obj.modifiers.new('normals', 'WEIGHTED_NORMAL')
-            mod.weight = 100
-            bpy.ops.object.modifier_apply(modifier=mod.name)
+            if group in self.leafy:
+                obj['cards'], centre = self.leafy[group]
+                mesh.normals_split_custom_set_from_vertices([(v.co - centre).normalized() * (-1 if i.value else 1) for v, i in zip(mesh.vertices, mesh.attributes['inner'].data)])
+            else:
+                if all('round' in o for o in objects):
+                    obj['round'] = 1      # thin twigs and wires with few sides: audit.py does not ask them for bevels
+                mod = obj.modifiers.new('normals', 'WEIGHTED_NORMAL')
+                mod.weight = 100
+                bpy.ops.object.modifier_apply(modifier=mod.name)
             mesh.calc_loop_triangles()
             report[group] = len(mesh.loop_triangles)
         for o in self.parts + self.copies:

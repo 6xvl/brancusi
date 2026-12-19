@@ -10,6 +10,9 @@ Every `model.py` runs in Blender and takes an output folder; every `paint.py` ru
 | `door.py` | frame, leaf with a window, knobs: every piece one mesh |
 | `shirt.py` | cloth simulation on a hanger |
 | `broom.py` | simple retro (PSX) prop |
+| `trees/` | one leafy tree realistic, cartoon or retro: `model.py -- OUT real\|cartoon\|retro`, then `paint.py OUT` |
+| `christmas_tree/` | a decorated fir, `real` or `solid`, with baubles, lights and presents. Audit with `--show Red:.5,Gold:.5,Cream:.5`, solid also `--crisp Needles` |
+| `hair/` | one haircut realistic, cartoon or retro, on a shop dummy. Audit retro with `--crisp Hair,Head` |
 | `house.json` | a floor plan for `tools/snapkit.py` |
 | `shelf/` | a shop shelf and a glass case (`model.py shelf OUT` or `case OUT`, then `paint.py`). Older helpers of its own: read it for construction and numbers |
 

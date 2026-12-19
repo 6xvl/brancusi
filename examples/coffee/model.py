@@ -103,7 +103,6 @@ for s in (-1, 1):
 # ---- side vents, back panel, water hose and mains cable going into real sockets
 for s in (-1, 1):
     grille(f, 'SideVent', 'Dark', frame((s * (W + .068), .95, 2.55), (0, s, 0), (0, 0, 1)), .62, .80, -.01, .014, 1, 9, .06, (1, .5), .005)
-plate(f, 'VentBack', 'Rubber', frame((W + .060, .95, 2.55), (0, 1, 0), (0, 0, 1)), .58, .76, .02, -.01, .011, .002); plate(f, 'VentBack', 'Rubber', frame((-W - .060, .95, 2.55), (0, -1, 0), (0, 0, 1)), .58, .76, .02, -.01, .011, .002)
 BK = frame((0, D1, 1.95), (-1, 0, 0), (0, 0, 1))
 plate(f, 'BackPanel', 'Body', BK, 1.80, 2.60, .07, -.02, .022, .010)
 for x, z in ((-.55, .46), (.45, .46)): turned(f, 'Socket', 'Dark', (x, D1 + .02, z), [(.11, -.03), (.11, .03), (.095, .045), (.06, .05), (.055, .10), (0, .10)], '+y', 20)

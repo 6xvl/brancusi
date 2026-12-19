@@ -142,7 +142,10 @@ def tube(f, name, group, points, radius, sides=7, steps=4):
             bm.faces.new((a[i], a[(i + 1) % sides], b[(i + 1) % sides], b[i]))
     bm.faces.new(rings[0])
     bm.faces.new(rings[-1])
-    return f.finish(bm, name, group, 0)
+    o = f.finish(bm, name, group, 0)
+    if radius < .03:
+        o['round'] = 1
+    return o
 
 def bez(*c, n=7):
     """Points on a curve from c0 to c2 that pulls toward c1. For arms, receipts, curved outlines."""

@@ -4,6 +4,7 @@
     blender -b FILE.blend -P coplanar.py -- --gap 0.004 NAME      how close counts as the same place (default .001)
 
 Samples every face, drops a ray onto it and looks for a second surface within the gap.
+Faces smaller than .001 square units (3 x 3 cm on a person-sized scale of 5) are left out: nobody sees those.
 Prints the worst spots as (x, up, out) and exits 1 if there are any.
 """
 import sys
@@ -40,7 +41,9 @@ for obj in objects:
                     o = points[q.vertices[0]], points[q.vertices[1]], points[q.vertices[2]]
                     flat = spot - n * (spot - o[0]).dot(n)
                     inside = all((o[(i + 1) % 3] - o[i]).cross(flat - o[i]).dot(n) > 1e-6 for i in range(3))
-                    if inside:
+                    small, big = (tri, o) if tri.area < q.area else (q, (a, b, c))      # surfaces that only cross at a small angle do not flicker
+                    flush = (big[1] - big[0]).cross(big[2] - big[0]).normalized()
+                    if inside and min(tri.area, q.area) > .001 and max(abs((points[i] - big[0]).dot(flush)) for i in small.vertices) < gap * 2:
                         spots.setdefault(key, (spot, min(tri.area, q.area)))
     found += len(spots)
     print('COPLANAR', obj.name, len(spots))

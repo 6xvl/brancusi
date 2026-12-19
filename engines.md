@@ -39,6 +39,18 @@ and compare it with the real object.
 Game engines draw only the front of a face. Hollow parts (spout, hopper, box interior) need their inside faces, or the hole looks see-through.
 Blender hides this by default; `forge.py` and `view.py` already turn backface culling on.
 
+## Leaves and hair
+
+Groups made with `f.cards` have a picture with holes. They must be shown as **cut-out**, not as see-through glass, or they sort wrongly and flicker.
+Every sheet already has its own back, so leave two-sided off.
+
+- **Roblox:** a `SurfaceAppearance` with the picture as ColorMap and AlphaMode `Transparency` on those meshes only. Its Transparency stays 0.
+- **Unity:** Lit or Standard material, Alpha Clipping (Cutout) on, threshold .5.
+- **Unreal:** blend mode Masked, clip value .5, picture alpha to Opacity Mask.
+- **glTF:** already set (alpha mode MASK).
+
+Keep the normals that come with the file. If the engine calculates new ones, every sheet gets its own light and the crown looks like paper scraps.
+
 ## The four maps
 
 One UV set, 1024 px for a small prop, 2048 for something people stand in front of. `paintkit.py` writes these, the exporter repacks them.

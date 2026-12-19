@@ -14,7 +14,7 @@ Read `engines.md` first. The facts below were measured in Studio. Roblox changes
 - The import turns meshes 180 degrees about Y. Place with `cf * CFrame.Angles(0, math.pi, 0)` and store the same turn in
   `PivotOffset`, so `PivotTo` works afterwards. Corners that look inside out, or a pipe facing the wall, are this.
 - Check the `SurfaceAppearance`: AlphaMode `Overlay` lets clear areas of the colour map show `part.Color`, which is the whole
-  recolour feature. If it came in as `Transparency`, set `Overlay`. Keep `Transparency` for glass only.
+  recolour feature. If it came in as `Transparency`, set `Overlay`. Keep `Transparency` for glass, leaves and hair strips only.
 - See-through glass: at part Transparency 0 the soft parts render as a jagged cut-out. Set the part's Transparency to .02.
 - Fixing a mesh that is already placed: `part:ApplyMesh(newPart)`, then restore `Size` and `CFrame`. The SurfaceAppearance stays.
 - Keep untouched originals in `ServerStorage`, anchored, with collide, touch and query off. Trim never collides; plain parts do.
