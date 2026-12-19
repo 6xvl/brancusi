@@ -28,6 +28,10 @@ def option(name, default=None):
     return args[args.index(name) + 1] if name in args else default
 
 
+if 'full' in bpy.context.scene:      # lean() took the hidden faces off: check the closed model it came from
+    whole = os.path.join(os.path.dirname(bpy.data.filepath), bpy.context.scene['full'])
+    bpy.ops.wm.open_mainfile(filepath=whole)
+    print('CHECKING', os.path.basename(whole))
 only, skip = [set(filter(None, option(o, '').split(','))) for o in ('--only', '--skip')]
 objects = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.hide_render and (not only or o.name in only) and o.name.split('.')[0] not in skip and o.name not in skip]
 assert objects, 'no meshes to check'

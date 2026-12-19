@@ -52,10 +52,8 @@ caps. Each of those real parts is one mesh, and repeats are `f.copy`, which cost
 
 | Rule | Number, or what happened without it |
 |---|---|
-| Every visible edge has a bevel | .01-.035 studs, 2 segments. 0 looks like nothing real, .17 looks melted |
+| Every visible edge has a bevel | .01-.035 studs. 0 looks like nothing real, .17 looks melted |
 | Separate parts run INTO each other | overlap .01-.05. Two faces that only meet show a dark line. For real separate parts only: corners of one thing are one mesh |
-| Triangles go where the eye goes | count them per part, times the number of copies: keys, feet and screws cost more than the body. Segments follow the radius (`corner` in `examples/register/model.py`). Hidden undersides and backs get no bevel |
-| Clean mesh | rows of quads on flat caps, no slivers, rings on a cable only where it bends. Compare before and after from the same cameras: the look must not change |
 | Two faces never share a plane | set one back .005-.02 (doors, trim, panels). Level faces flicker |
 | Whatever holds something touches it | beams follow the cloth's curve, brackets reach the wall, cables end in a socket. Otherwise it looks like floating |
 | Nothing just ends | rails get caps, pipes get an outlet and brackets, legs get feet |
@@ -65,14 +63,29 @@ caps. Each of those real parts is one mesh, and repeats are `f.copy`, which cost
 | Screens and signs | the part that carries a GUI sits ON the glass and reaches the frame on all sides, checked from steep angles |
 
 Shapes: `box`, `extrude` (brackets, rails), `pan` (folded sheet), `cyl`, `taper` (legs that narrow or lean), `lathe` (seats, knobs,
-bowls; 40 segments, fewer looks cut). In `loops.py`: `frame`, `flat`, `upright`, `plate`, `housing`, `grille`, `tube`, `bez`, `run`, `slab`, `bar`, `turned`, `loft`, `oval`, `rr`. Something else: build a bmesh
+bowls). In `loops.py`: `frame`, `flat`, `upright`, `plate`, `housing`, `grille`, `tube`, `bez`, `run`, `slab`, `bar`, `turned`, `loft`, `oval`, `rr`. Something else: build a bmesh
 and hand it to `f.finish`.
 
 A copy shares its original's dirt and corner shadows. If one of them has something mounted on it, make that one its own part.
 Faces buried in another part still use texture: keep the overlap short, and give the visible part `f.more_pixels`.
 
 Holes in pegboard, slots, brushed metal, screws under .05 studs: paint them (normal + colour), do not model them.
-About 4-6 thousand triangles for a large piece of furniture was fine.
+
+## How fine
+
+Clean topology is always on. How many triangles is the user's choice, not yours. No answer? Use `normal` and say the other two exist.
+
+| `--detail` | For | What it does |
+|---|---|---|
+| `light` | games, phones, many copies | as few segments as look the same from `near`. `f.lean()` before `f.save()` takes off faces nobody can ever see; tell it what moves, so an open drawer is not hollow |
+| `normal` | not decided yet | some room to spare, closed mesh |
+| `high` | renders, film, close-ups | stays round ten times closer, closed mesh, ready for a subdivision modifier |
+
+- Never type a segment count. Set `Forge(near=...)` to how close the eye gets and leave `segments`, `seg` and `sides` out.
+- Good topology at every level: quads in rows, at most one triangle per flat face, nothing with more corners (`TOPOLOGY` line), rings only where
+  something bends, no slivers. A mesh made by hand goes through `f.finish`, which does the flat faces.
+- Too heavy? Read the `COST` line: it counts copies. Sixty small keys cost more than the body.
+- Compare levels from the same cameras, close up. `light` may not change the look: round lights stay round.
 
 ## Colour groups
 

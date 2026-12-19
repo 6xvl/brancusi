@@ -109,7 +109,11 @@ def material(name, colour, textured=False, glass=False, glow=False, picture=None
         l.new(shine.outputs[0], mix.inputs[2])
         surface = mix.outputs[0]
     side, geo, nothing = n.new('ShaderNodeMixShader'), n.new('ShaderNodeNewGeometry'), n.new('ShaderNodeBsdfTransparent')
-    l.new(geo.outputs['Backfacing'], side.inputs[0])
+    ray, both = n.new('ShaderNodeLightPath'), n.new('ShaderNodeMath')      # back faces are missing for the eye only: they still hold the light back
+    both.operation = 'MULTIPLY'
+    l.new(geo.outputs['Backfacing'], both.inputs[0])
+    l.new(ray.outputs['Is Camera Ray'], both.inputs[1])
+    l.new(both.outputs[0], side.inputs[0])
     l.new(surface, side.inputs[1])
     l.new(nothing.outputs[0], side.inputs[2])
     l.new(side.outputs[0], end.inputs[0])

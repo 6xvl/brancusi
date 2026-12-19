@@ -9,7 +9,7 @@ Import it from a model script started with Blender (see ../examples/crate.py):
 A person is 5 units tall (1 unit = 1 Roblox stud; export.py turns it into metres), floor z = 0, front = -Y. Groups named in `clear` (Glass, Led)
 get no texture. copy() repeats a part without using more texture: every bolt, board and rail shares one painted original.
 """
-import json, math, os
+import json, math, os, sys
 import bmesh, bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
@@ -58,20 +58,69 @@ def _apart(strips, gap=.004, rounds=24):
     return strips
 
 
+def thin_out(line, error):
+    """Leaves out the points of a curve that a straight piece passes closer than error (Douglas-Peucker)."""
+    a, b = Vector(line[0]), Vector(line[-1])
+    way = (b - a).normalized()
+    far, i = max((((Vector(q) - a) - way * (Vector(q) - a).dot(way)).length, i) for i, q in enumerate(line))
+    return [line[0], line[-1]] if far < error or len(line) < 3 else thin_out(line[:i + 1], error)[:-1] + thin_out(line[i:], error)
+
+
+def quads(bm):
+    """Every flat face with more than four corners becomes rows of quads, at most one triangle left over. Same outline, same triangle count,
+    but it bevels, subdivides and unwraps cleanly."""
+    odd = []
+    for f in [f for f in bm.faces if len(f.verts) > 4]:
+        v, n = list(f.verts), len(f.verts)
+        turns = [(v[i].co - v[i - 1].co).cross(v[(i + 1) % n].co - v[i].co).dot(f.normal) for i in range(n)]
+        if min(turns) < -1e-9:
+            odd.append(f)
+            continue
+        rows = lambda s: [(s + 1 + k, s + n - 2 - k) for k in range((n - 3) // 2)]
+        s = min(range(n), key=lambda s: sum((v[a % n].co - v[b % n].co).length for a, b in rows(s)))
+        for k in range((n - 1) // 2):
+            a, b, c, d = s + k, s + k + 1, s + n - 2 - k, s + n - 1 - k
+            bm.faces.new([v[i % n] for i in ((a, b, c, d) if b != c else (a, b, d))])
+        bm.faces.remove(f)
+    if odd:
+        made = bmesh.ops.triangulate(bm, faces=odd, quad_method='BEAUTY', ngon_method='BEAUTY')['faces']
+        bmesh.ops.join_triangles(bm, faces=made, angle_face_threshold=.02, angle_shape_threshold=3.1)
+
+
+DETAIL = dict(light=1, normal=.5, high=.1)      # how many screen pixels a curve may miss
+
+
 class Forge:
-    def __init__(self, name, out, clear=('Glass', 'Led'), res=2048):
+    """Curves get their segments from two things, so no shape asks for a number:
+    near = how close the eye gets, in units: big for a building across the street, small for a thing held in the hand.
+    detail = the user's choice, or `-- OUT --detail ...` on the command line. light: for games, nobody sees a difference at that distance and
+    lean() may work. normal: room to spare. high: close-up renders, stays smooth ten times closer. Clean quads in all three."""
+
+    def __init__(self, name, out, clear=('Glass', 'Led'), res=2048, near=3, detail='normal'):
+        self.detail_level = sys.argv[sys.argv.index('--detail') + 1] if '--detail' in sys.argv else detail
+        assert self.detail_level in DETAIL, f'--detail is one of {list(DETAIL)}'
+        self.near, self.poses = near, None
+        self.pixel = DETAIL[self.detail_level] * near * 2 * math.tan(math.radians(35)) / 1080      # size of one screen pixel there
         self.name, self.out, self.clear, self.res = name, os.path.abspath(out), clear, res
         self.parts, self.copies, self.detail, self.leafy = [], [], {}, {}
         os.makedirs(self.out, exist_ok=True)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.scene = bpy.context.scene
 
+    def steps(self, radius, turn=1, pixels=.6):
+        """Segments for this part of a circle, so that it is nowhere further than so many pixels from round."""
+        if turn < 1 and radius * (1 - math.cos(turn * math.pi)) < 1.1 * self.pixel:
+            return 1      # a small corner: one slanted face looks the same
+        count = turn * math.pi / math.acos(1 - min(pixels * self.pixel / max(radius, 1e-6), .99))
+        return max(6 if turn == 1 else 1, math.ceil(count - 1e-6))
+
     # ---- shapes. bevel .01-.035, smaller on small parts; 0 only where the edge is buried in another part
-    def finish(self, bm, name, group, bevel, segments=2):
+    def finish(self, bm, name, group, bevel, segments=None):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         if bevel:
             edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(25)]
-            bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=segments, profile=.5, affect='EDGES', clamp_overlap=True)
+            bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=segments or self.steps(bevel, .25, 1), profile=.5, affect='EDGES', clamp_overlap=True)
+        quads(bm)
         mesh = bpy.data.meshes.new(name)
         bm.to_mesh(mesh)
         bm.free()
@@ -100,6 +149,10 @@ class Forge:
 
     def extrude(self, name, group, outline, x, bevel=.01):
         """outline = closed (y, z) list, carried along x. Brackets, rails, legs, folded metal."""
+        if len(outline) > 8:      # a drawn curve: keep the points that can be seen
+            half = max(range(len(outline)), key=lambda i: math.dist(outline[0], outline[i]))
+            two = lambda line: [tuple(q)[:2] for q in thin_out([Vector((*q, 0)) for q in line], self.pixel * .5)]
+            outline = two(outline[:half + 1])[:-1] + two(outline[half:] + outline[:1])[:-1]
         bm = bmesh.new()
         a, b = [[bm.verts.new((i, *p)) for p in outline] for i in x]
         bm.faces.new(a)
@@ -126,10 +179,10 @@ class Forge:
         bm.faces.new(top)
         return self.finish(bm, name, group, bevel)
 
-    def cyl(self, name, group, centre, radius, span, axis='z', segments=20, bevel=.008):
+    def cyl(self, name, group, centre, radius, span, axis='z', segments=None, bevel=.008):
         """centre = the two coordinates across the axis, in x, y, z order; span = from, to along it."""
         bm = bmesh.new()
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=span[1] - span[0])
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=segments or self.steps(radius), radius1=radius, radius2=radius, depth=span[1] - span[0])
         if axis != 'z':
             bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 3, 'X' if axis == 'y' else 'Y'))
         mid = list(centre)
@@ -149,9 +202,10 @@ class Forge:
             bm.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))
         return self.finish(bm, name, group, bevel)
 
-    def lathe(self, name, group, centre, profile, segments=40, smooth=50):
+    def lathe(self, name, group, centre, profile, segments=None, smooth=50):
         """A round part turned about z: seat, cushion, knob, bowl. profile = (radius, z) list from bottom to top, with its
-        curves already in it. Under 32 segments the outline looks cut on anything wider than half a stud."""
+        curves already in it."""
+        segments = segments or self.steps(max(r for r, _ in profile))
         bm = bmesh.new()
         rings = []
         for radius, z in profile:
@@ -215,13 +269,135 @@ class Forge:
         """Give a part with painted holes or lettering more of the texture, e.g. 1.7."""
         self.detail[name] = factor
 
+    def lean(self, *poses, floor=True):
+        """Right before save(), and only with detail 'light': every face nobody can ever see comes off (undersides, backs, whatever is inside something else), and its texture
+        goes to the faces that show. poses = one dict per way it can move, group -> how far: lean({'Drawer': (0, -.9, 0)}). What shows in any
+        of them stays. floor=False for things that are picked up or hang free. audit.py still checks the closed model, NAME_full.blend."""
+        if self.detail_level == 'light':
+            self.poses, self.floor = ({},) + poses, floor
+
+    def _strip(self):
+        users, solid = {}, []
+        for o in self.parts + self.copies:
+            o.data.calc_loop_triangles()
+            users.setdefault(o.data, []).append(o)
+            if o['group'] not in self.clear:
+                solid.append(o)
+        bpy.context.view_layer.update()
+        seen = {mesh: set() for mesh in users}
+        turn = math.pi * (3 - math.sqrt(5))
+        ball = [Vector((math.sqrt(1 - z * z) * math.cos(i * turn), math.sqrt(1 - z * z) * math.sin(i * turn), z)) for i in range(128) for z in [1 - (2 * i + 1) / 128]]
+        for pose in self.poses:
+            put = lambda o: Matrix.Translation(pose.get(o['group'], (0, 0, 0))) @ o.matrix_world
+            points, faces, whose = [], [], []
+            for o in solid:
+                base, m = len(points), put(o)
+                points += [m @ v.co for v in o.data.vertices]
+                for p in o.data.polygons:
+                    faces.append([base + i for i in p.vertices])
+                    whose.append((o.data, p.index))
+            tree = BVHTree.FromPolygons(points, faces)
+            low, high = [Vector([pick(p[i] for p in points) for i in range(3)]) for pick in (min, max)]
+            middle, far = (low + high) / 2, (high - low).length
+            # what a ring of cameras sees first stays in any case
+            for d in [Vector((x, y, z)).normalized() for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, -.4, 0) if x or y or z] + ([] if self.floor else [Vector((0, 0, 1))]):
+                u = d.orthogonal().normalized()
+                v = d.cross(u)
+                for i in range(90):
+                    for j in range(90):
+                        k = tree.ray_cast(middle - d * far + (u * (i / 89 - .5) + v * (j / 89 - .5)) * far, d)[2]
+                        if k is not None:
+                            seen[whose[k][0]].add(whose[k][1])
+            # and what people see who walk round it, also at a steep angle into a seam
+            for i in range(24):
+                for height in (.1, .6, 1.3) + (() if self.floor else (-.6, -1.3)):
+                    eye = middle + Vector((math.cos(i * math.pi / 12), math.sin(i * math.pi / 12), height)).normalized() * (far / 2 + self.near / 3)
+                    to = (middle - eye).normalized()
+                    u = to.orthogonal().normalized()
+                    v = u.cross(to)
+                    wide = far / 2 / (middle - eye).length
+                    for a in range(120):
+                        for b in range(120):
+                            k = tree.ray_cast(eye, (to + (u * ((a + .5) / 60 - 1) + v * ((b + .5) / 60 - 1)) * wide).normalized())[2]
+                            if k is not None:
+                                seen[whose[k][0]].add(whose[k][1])
+            # any other face stays if one spot on it can see out
+            for mesh, objects in users.items():
+                for o in objects:
+                    m = put(o)
+                    turned = m.to_3x3().inverted().transposed()
+                    for t in mesh.loop_triangles:
+                        if t.polygon_index in seen[mesh]:
+                            continue
+                        a, b, c = [m @ mesh.vertices[i].co for i in t.vertices]
+                        n = (turned @ mesh.polygons[t.polygon_index].normal).normalized()
+                        cuts = min(24, max(2, math.ceil(max((b - a).length, (c - a).length, (c - b).length) / (self.near * .012))))
+                        spots = [a + (b - a) * ((i + 1 / 3) / cuts) + (c - a) * ((j + 1 / 3) / cuts) + n * 1e-3 for i in range(cuts) for j in range(cuts - i)]
+                        ways = [d for d in ball if d.dot(n) > .03]
+                        if any(self._free(tree, at, d, far, low.z) for at in spots for d in ways):
+                            seen[mesh].add(t.polygon_index)
+        gone = []
+        for mesh, objects in users.items():
+            if len(seen[mesh]) < len(mesh.polygons):
+                bm = bmesh.new()
+                bm.from_mesh(mesh)
+                bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in seen[mesh]], context='FACES')
+                if bm.faces:
+                    bm.to_mesh(mesh)
+                else:
+                    gone += objects
+                bm.free()
+        for o in gone:
+            (self.parts if o in self.parts else self.copies).remove(o)
+            bpy.data.objects.remove(o)
+
+    def _free(self, tree, at, d, far, ground):
+        if self.floor and d.z < 0 and (ground - at.z) / d.z < far:
+            return False
+        return tree.ray_cast(at, d, far)[0] is None
+
     # ---- one atlas, the bakes paintkit.py needs, one mesh per colour
     def save(self, bake=True):
+        full = None
+        if self.poses:
+            full = self.name + '_full.blend'
+            groups, _ = self._join()
+            for o in self.parts + self.copies:
+                self.scene.collection.objects.unlink(o)
+            bpy.ops.wm.save_as_mainfile(filepath=os.path.join(self.out, full), copy=True)
+            for o in groups:
+                mesh, mat = o.data, o.data.materials[0]
+                bpy.data.objects.remove(o)
+                bpy.data.meshes.remove(mesh)
+                bpy.data.materials.remove(mat)
+            for o in self.parts + self.copies:
+                self.scene.collection.objects.link(o)
+            self._strip()
         painted = [o for o in self.parts if o['group'] not in self.clear]
         if bake and painted:
             self._unwrap(painted)
             self._bake(painted)
-        names, kinds, groups, report = {o['pid']: o.name for o in self.parts}, {o['pid']: o['group'] for o in painted}, {}, {}
+        names, kinds, cost = {o['pid']: o.name for o in self.parts}, {o['pid']: o['group'] for o in painted}, {}
+        for o in self.parts + self.copies:
+            count = cost.setdefault(o.name.split('.')[0], [0, 0])
+            count[0] += 1
+            count[1] += sum(len(p.vertices) - 2 for p in o.data.polygons)
+        sides = [len(p.vertices) for o in self.parts + self.copies for p in o.data.polygons]
+        cost = dict(sorted(cost.items(), key=lambda q: -q[1][1]))
+        _, report = self._join()
+        for o in self.parts + self.copies:
+            bpy.data.objects.remove(o)
+        if full:
+            self.scene['full'] = full
+        json.dump(dict(ids=names, groups=kinds, triangles=report, parts=cost), open(os.path.join(self.out, self.name + '.json'), 'w'), indent=1)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(self.out, self.name + '.blend'))
+        print('FORGE', self.name, 'triangles', sum(report.values()), report)
+        print('TOPOLOGY', self.detail_level, f'{sum(s == 4 for s in sides) / max(len(sides), 1):.0%} quads, {sum(s == 3 for s in sides)} triangles, {sum(s > 4 for s in sides)} larger')
+        print('COST', ', '.join(f'{k} {n}x {t}' for k, (n, t) in list(cost.items())[:8]))
+
+    def _join(self):
+        """one mesh per group"""
+        groups, report, made = {}, {}, []
         for o in self.parts + self.copies:
             groups.setdefault(o['group'], []).append(o)
         for group, objects in groups.items():
@@ -247,6 +423,7 @@ class Forge:
                 p.use_smooth, p.material_index = True, 0
             obj = bpy.data.objects.new(group, mesh)
             self.scene.collection.objects.link(obj)
+            made.append(obj)
             bpy.context.view_layer.objects.active = obj
             if group in self.leafy:
                 obj['cards'], centre = self.leafy[group]
@@ -259,11 +436,7 @@ class Forge:
                 bpy.ops.object.modifier_apply(modifier=mod.name)
             mesh.calc_loop_triangles()
             report[group] = len(mesh.loop_triangles)
-        for o in self.parts + self.copies:
-            bpy.data.objects.remove(o)
-        json.dump(dict(ids=names, groups=kinds, triangles=report), open(os.path.join(self.out, self.name + '.json'), 'w'), indent=1)
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(self.out, self.name + '.blend'))
-        print('FORGE', self.name, 'triangles', sum(report.values()), report)
+        return made, report
 
     def _unwrap(self, painted):
         def edit():

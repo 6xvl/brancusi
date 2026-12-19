@@ -5,7 +5,7 @@ import math, os, sys
 import bmesh
 from mathutils import Matrix, Vector
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from forge import Forge
+from forge import Forge, thin_out
 
 def rr(x0,x1,z0,z1,r,n=4):
     """rounded rectangle, counter-clockwise seen from the front, always 4*(n+1) points"""
@@ -39,8 +39,9 @@ def run(f,name,group,path,profile,closed=True,bevel=.01):
     if not closed: bm.faces.new(rings[0]); bm.faces.new(rings[-1])
     return f.finish(bm,name,group,bevel,1)
 
-def bar(f,name,group,points,radius,bend=.12,steps=5,sides=14,flat=1):
+def bar(f,name,group,points,radius,bend=.12,steps=None,sides=None,flat=1):
     """a bent round bar through 3D points; flat < 1 squashes it"""
+    steps,sides=steps or f.steps(bend,.25),sides or f.steps(radius)
     P=[Vector(p) for p in points]; L=[P[0]]
     for a,b,c in zip(P,P[1:],P[2:]):
         u,v=(a-b).normalized(),(c-b).normalized(); s,e=b+u*bend,b+v*bend
@@ -53,7 +54,7 @@ def bar(f,name,group,points,radius,bend=.12,steps=5,sides=14,flat=1):
         for k in range(sides): bm.faces.new((A[k],A[(k+1)%sides],B[(k+1)%sides],B[k]))
     bm.faces.new(rings[0]); bm.faces.new(rings[-1]); return f.finish(bm,name,group,0)
 
-def turned(f,name,group,at,profile,way='-y',segments=28):
+def turned(f,name,group,at,profile,way='-y',segments=None):
     """a lathe part that points out of the wall: profile = (radius, how far out)"""
     o=f.lathe(name,group,(0,0),profile,segments); o.data.transform(Matrix.Translation(at)@Matrix.Rotation(math.radians(90 if way=='-y' else -90),4,'X')); return o
 
@@ -91,9 +92,13 @@ def upright(x,y,z,lean=0):
     """faces the front (-y), its top leaning back by `lean` radians: screens, panels, labels"""
     return frame((x,y,z),(1,0,0),(0,math.sin(lean),math.cos(lean)))
 
-def housing(f, name, group, m, rings, seg=5):
+def housing(f, name, group, m, rings, seg=None):
     """A moulded body skinned over rounded rectangles in the frame m: monitor shells, printers, grips, spouts.
-    rings = (centre u, centre v, width, height, corner radius, height along the axis). Both ends closed."""
+    rings = (centre u, centre v, width, height, corner radius, height along the axis). Both ends closed
+    flat."""
+    if not seg:
+        r, small = max((q[4], min(q[2], q[3])) for q in rings)
+        seg = f.steps(r, .25) if r < .4 * small else max(2, f.steps(r, .25))      # a whole round end needs more than a corner
     bm, all_rings = bmesh.new(), []
     for cu, cv, w, h, r, d in rings:
         r = max(min(r, w / 2 - 1e-4, h / 2 - 1e-4), 1e-4)
@@ -112,16 +117,19 @@ def housing(f, name, group, m, rings, seg=5):
     bm.faces.new(all_rings[-1])
     return f.finish(bm, name, group, 0)
 
-def plate(f, name, group, m, w, h, r, d0, d1, b=.02, at=(0, 0), seg=5, back=None):
+def plate(f, name, group, m, w, h, r, d0, d1, b=.02, at=(0, 0), seg=None, back=None):
     """Rounded plate w x h with corner radius r, from d0 to d1 along the frame's axis, with rounded rims (b front, back). Screens, lids,
     panels, keys, feet. This is what makes a product look moulded: use it wherever a raw box would do."""
     back = b if back is None else back
-    rings = [(*at, w - 2 * back * k, h - 2 * back * k, r - back * k, d0 + back * q) for k, q in ((1, 0), (.3, .3), (0, 1))]
-    rings += [(*at, w - 2 * b * k, h - 2 * b * k, r - b * k, d1 - b * q) for k, q in ((0, 1), (.3, .3), (1, 0))]
+    def rim(b):
+        n = f.steps(b, .25, 1) if b else 0
+        return [(1 - math.sin(a), 1 - math.cos(a)) for a in [math.pi / 2 * i / n for i in range(n + 1)]] if n else [(0, 0)]
+    rings = [(*at, w - 2 * back * k, h - 2 * back * k, r - back * k, d0 + back * q) for k, q in rim(back)]
+    rings += [(*at, w - 2 * b * k, h - 2 * b * k, r - b * k, d1 - b * q) for k, q in rim(b)[::-1]]
     return housing(f, name, group, m, rings, seg)
 
-def tube(f, name, group, points, radius, sides=7, steps=4):
-    """A cable through the points (Catmull-Rom). Both ends must end inside something."""
+def tube(f, name, group, points, radius, sides=None, steps=8):
+    """A cable through the points (Catmull-Rom), with rings only where it bends. Both ends must end inside something."""
     p = [Vector(q) for q in points]
     p = [p[0] * 2 - p[1]] + p + [p[-1] * 2 - p[-2]]
     line = []
@@ -129,7 +137,7 @@ def tube(f, name, group, points, radius, sides=7, steps=4):
         for s in range(steps):
             t = s / steps
             line.append(.5 * (2 * p[i] + (p[i + 1] - p[i - 1]) * t + (2 * p[i - 1] - 5 * p[i] + 4 * p[i + 1] - p[i + 2]) * t ** 2 + (3 * p[i] - p[i - 1] - 3 * p[i + 1] + p[i + 2]) * t ** 3))
-    line.append(p[-2])
+    line, sides = thin_out(line + [p[-2]], f.pixel), sides or f.steps(radius, 1, 1)
     bm, rings, side = bmesh.new(), [], Vector((0, 0, 1))
     for i, at in enumerate(line):
         way = (line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized()

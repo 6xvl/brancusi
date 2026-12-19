@@ -98,6 +98,38 @@ def export(preset):      # the box is 2 units wide and 1 high: .7 and .35 m at -
     return name, wanted in text, 'wanted ' + wanted + ('' if wanted in text else text[-400:])
 
 
+def lean(_):      # hidden faces go, what a moving part uncovers stays, and the closed model is what audit.py checks
+    count = {}
+    for name, last in (('whole', ''), ('shut', 'f.lean()'), ('opens', "f.lean({'Tray': (0, -1.4, 0)})")):
+        script = os.path.join(TMP, f'lean {name}.py')
+        open(script, 'w').write(f"import sys\nsys.path.insert(0, {HERE!r})\nfrom forge import Forge\nf = Forge('lean_{name}', {TMP!r})\n"
+                                f"f.box('Base', 'A', (-1, 1), (-1, 1), (0, 1))\nf.box('Tray', 'Tray', (-.5, .5), (-1.05, -.1), (.3, .6))\n{last}\nf.save(bake=False)\n")
+        code, text = run(script, TMP, '--detail', 'light')
+        if code:
+            return 'lean', False, text[-600:]
+        count[name] = {k: v[1] for k, v in json.load(open(os.path.join(TMP, f'lean_{name}.json')))['parts'].items()}
+    code, text = run(os.path.join(HERE, 'audit.py'), blend=os.path.join(TMP, 'lean_shut.blend'))
+    tray = [count[k]['Tray'] for k in ('shut', 'opens', 'whole')]
+    return 'lean', code == 0 and 'CHECKING' in text and 0 < tray[0] < tray[1] <= tray[2] and count['shut']['Base'] < count['whole']['Base'], f'tray triangles shut {tray[0]}, opens {tray[1]}, whole {tray[2]}'
+
+
+def detail(_):      # the same script at three levels: finer each time, quads only, and closed when nobody asked for light
+    count, script = [], os.path.join(TMP, 'detail.py')
+    open(script, 'w').write(f"import sys\nsys.path.insert(0, {HERE!r})\nfrom forge import Forge\nimport loops as q\nf = Forge('detail', {TMP!r})\n"
+                            "f.cyl('Post', 'A', (0, 0), .3, (0, 1))\nq.plate(f, 'Top', 'A', q.flat(0, 0), 1.6, 1.2, .2, .98, 1.1)\n"
+                            "f.extrude('Arch', 'A', [(-.5, 1.05), (-.3, 1.05), (-.3, 1.5), (.3, 1.5), (.3, 1.05), (.5, 1.05), (.5, 1.7), (-.5, 1.7)], (-.2, .2))\nf.lean()\nf.save(bake=False)\n")
+    for level in ('light', 'normal', 'high'):
+        code, text = run(script, TMP, '--detail', level)
+        larger = [l for l in text.splitlines() if l.startswith('TOPOLOGY')]
+        if code or not larger or not larger[0].endswith(' 0 larger'):
+            return 'detail', False, level + ' ' + (larger or [text[-600:]])[0]
+        count.append(sum(json.load(open(os.path.join(TMP, 'detail.json')))['triangles'].values()))
+        code, text = run(os.path.join(HERE, 'audit.py'), blend=os.path.join(TMP, 'detail.blend'))
+        if code or ('CHECKING' in text) != (level == 'light'):
+            return 'detail', False, level + ' ' + ' '.join(l for l in text.splitlines() if l.startswith(('FAIL', 'RESULT', 'CHECKING')))
+    return 'detail', count[0] < count[1] < count[2], f'triangles light, normal, high {count}'
+
+
 def look(item):      # the example trees and haircuts still build and pass
     folder, kind, options = item
     out, name = os.path.join(TMP, folder + '_' + kind), dict(trees='oak', hair='hair', christmas_tree='tree')[folder]
@@ -111,7 +143,7 @@ SHOW = ['--show', 'Red:.5,Gold:.5,Cream:.5']
 LOOKS = [('trees', 'real', []), ('trees', 'cartoon', []), ('trees', 'retro', ['--crisp', 'Leaves,Bark']), ('hair', 'real', []), ('hair', 'cartoon', []), ('hair', 'retro', ['--crisp', 'Hair,Head']),
          ('christmas_tree', 'real', SHOW), ('christmas_tree', 'solid', SHOW + ['--crisp', 'Needles'])]
 with ThreadPoolExecutor(3) as pool:      # three Blenders at a time keeps the PC usable
-    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
+    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(lean, 0), (detail, 0)] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
 for name, ok, detail in results:
     print('PASS' if ok else 'FAIL', name, '-', detail)
 bad = sum(not ok for _, ok, _ in results)

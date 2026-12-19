@@ -37,7 +37,7 @@ Nothing here belongs to one AI product. Use your own tools for each job: run com
 **0. One object per run.** Asked for a room, shop or set? List its objects, then do this whole recipe for each of them, biggest and
 most looked-at first. Never put a room's props in one script. Plain fillers (a carton, a bottle) may share one, but get the same look.
 
-**1. Find out the target and measure what is there.** Choose techniques yourself; ask the user only in everyday words, with a picture if you can. Which engine (presets in `engines.md`) and which style? Look at the project, ask if it does not say. Size, slots, pivots, and the names and attributes the game's code reads. Write the limits as `fit.json`.
+**1. Find out the target and measure what is there.** Choose techniques yourself; ask the user only in everyday words, with a picture if you can. Which engine (presets in `engines.md`), which style, and what for: a game that must run light, or close-up pictures? That last answer is `--detail` ("How fine" in `props.md`). Look at the project, ask if it does not say, and never thin a model out on your own. Size, slots, pivots, and the names and attributes the game's code reads. Write the limits as `fit.json`.
 
 **2. Find photos of the real thing.** At least three searches, in the language of the country it comes from, asking for different things:
    the object where it is used (편의점 원두커피 머신), the product alone from the front and side, and one detail (the spout, the hinge, the back).
@@ -115,7 +115,7 @@ The tools find Blender on PATH or in the `BLENDER` environment variable. `paint.
 Two Blender bakes or renders at a time, not more.
 
 ```bash
-$B -b --python-exit-code 3 -P model.py -- out --no-bake     # shape only, seconds
+$B -b --python-exit-code 3 -P model.py -- out --no-bake     # shape only, seconds. --detail light | normal | high = the user's choice
 $B -b out/NAME.blend -P $T/audit.py -- --fit fit.json         # pass or fail. --jointed Wood for things really nailed from boards, --show Ball:.5 for decoration that must be seen
 $B -b out/NAME.blend -P $T/view.py -- out/v0 --close          # all sides and close-ups on one sheet: close.png
 $B -b --python-exit-code 3 -P model.py -- out               # the same with the bake
@@ -139,6 +139,6 @@ python $T/test_tools.py                                       # after changing a
 - [ ] the eight views were read in full, and the last round found nothing
 - [ ] no raw boxes, no empty big surface, no covered or jagged lettering, a font that suits the object, nothing that ends in nothing
 - [ ] fits the old footprint; recolours by one colour per group
-- [ ] textures read at full size for rule 3; triangles counted (about 5,000 for furniture, up to 20,000 for a machine people stand in front of)
+- [ ] textures read at full size for rule 3; the `TOPOLOGY` line says 0 larger, the triangles fit the detail the user chose
 - [ ] exported with the preset of their engine, the printed size compared with the real object
 - [ ] the user's yes before any upload; what was not checked is in the report
