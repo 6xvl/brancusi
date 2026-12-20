@@ -19,4 +19,4 @@ else:                        # two low balls, the leaves are painted
     tubes(f, 'Trunk', 'Bark', [([(0, 0, 0), (.05, 0, 2.2), (.1, 0, 5)], .42, .26)], 6)
     for i, (at, size) in enumerate((((0, .1, 7.3), (2.1, 2.1, 1.9)), ((1.4, -.4, 5.9), (1.9, 1.8, 1.5)), ((-1.4, -.2, 6.1), (1.9, 1.9, 1.6)))):
         clump(f, 'Crown', 'Leaves', at, size, lumps=.2, detail=2, heads=9, seed=i + 1)
-f.save(bake='--no-bake' not in args)
+f.save(bake='--no-bake' not in args, uneven='a tree')

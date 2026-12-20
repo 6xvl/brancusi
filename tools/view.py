@@ -32,7 +32,8 @@ def option(name, default=''):
 pink = '--pink' in args
 colours = dict(c.split('=') for c in option('--colors').split(',') if c)
 pictures = dict(c.split('=', 1) for c in option('--screen').split(',') if c)
-scene, base = bpy.context.scene, os.path.splitext(bpy.data.filepath)[0]
+scene = bpy.context.scene
+base = os.path.join(os.path.dirname(bpy.data.filepath), scene.get('maps') or os.path.splitext(os.path.basename(bpy.data.filepath))[0])      # an exploded file uses the maps of its model
 PALETTE = ['e9e5da', '228c84', '9a9ca2', '2f3036', 'd9a441', 'b8604d']
 
 
@@ -121,7 +122,7 @@ def material(name, colour, textured=False, glass=False, glow=False, picture=None
 
 
 objects = [o for o in scene.objects if o.type == 'MESH' and not o.hide_render]
-role_of = {o: o.name.split('.')[0] for o in objects}
+role_of = {o: o.get('group') or o.name.split('.')[0] for o in objects}
 roles, mats = sorted(set(role_of.values())), {}
 for o, role in role_of.items():
     if role not in mats:

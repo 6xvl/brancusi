@@ -130,6 +130,26 @@ def detail(_):      # the same script at three levels: finer each time, quads on
     return 'detail', count[0] < count[1] < count[2], f'triangles light, normal, high {count}'
 
 
+def exploded(_):      # pulled apart: no part touches another, the normal file stays together, and a face that was hidden in its neighbour is not shaded by it
+    light = {}
+    for name, last in (('whole', ''), ('apart', "f.explode({'Tray': 'x'})")):
+        script = os.path.join(TMP, f'explode {name}.py')
+        open(script, 'w').write(f"import sys\nsys.path.insert(0, {HERE!r})\nfrom forge import Forge\nf = Forge('explode_{name}', {TMP!r}, res=128)\n"
+                                f"f.box('Base', 'A', (-1, 1), (-1, 1), (0, 1))\nt = f.box('Tray', 'Tray', (.5, 1.2), (-.3, .3), (.3, .6))\nf.copy(t, mirror=True)\n{last}\nf.save(uneven='test')\n"
+                                "import numpy as np, json\nids = np.rint(np.load(f'{f.out}/{f.name}_id.npy')[..., 0])\nprint('AO', np.load(f'{f.out}/{f.name}_ao.npy')[..., 0][ids == 2].mean())\n"
+                                "pos = np.load(f'{f.out}/{f.name}_pos.npy')[ids == 2]\nprint('HOME', round(float(pos[:, 0].max()), 1))\n")
+        code, text = run(script)
+        if code or 'HOME 1.2' not in text:
+            return 'exploded', False, text[-600:]
+        light[name] = float(next(l for l in text.splitlines() if l.startswith('AO ')).split()[1])
+    script = os.path.join(TMP, 'explode look.py')
+    open(script, 'w').write("import bpy\nfrom mathutils import Vector\nb = []\nfor o in bpy.context.scene.objects:\n    p = [o.matrix_world @ v.co for v in o.data.vertices]\n    b.append([(min(q[i] for q in p), max(q[i] for q in p)) for i in range(3)])\n"
+                            "print('PARTS', len(b), 'touching', sum(all(m[i][0] < n[i][1] and m[i][1] > n[i][0] for i in range(3)) for k, m in enumerate(b) for n in b[:k]))\n")
+    _, text = run(script, blend=os.path.join(TMP, 'explode_apart_exploded.blend'))
+    code, report = run(os.path.join(HERE, 'audit.py'), blend=os.path.join(TMP, 'explode_apart.blend'))
+    return 'exploded', 'PARTS 3 touching 0' in text and code == 0 and light['apart'] > light['whole'] + .1, f"tray light together {light['whole']:.2f}, apart {light['apart']:.2f}"
+
+
 def trim(_):      # labels land whole in their own place, a label beside the part is reported, overlapping places are refused, other engines say no
     script, out = os.path.join(TMP, 'trim.py'), os.path.join(TMP, 'trim')
     places = dict(steel=(0, 0, 128, 128), name=(132, 0, 64, 32), edge=(0, 132, 256, 8))
@@ -148,6 +168,29 @@ def trim(_):      # labels land whole in their own place, a label beside the par
     return 'trim sheet', ok, 'label whole, strays reported, overlap and other engines refused' if ok else (good.stderr + bad.stderr + codes[0][1] + codes[1][1])[-500:]
 
 
+def scraps(_):      # an automatic unwrap is refused when saving, and found by the audit when somebody made it another way; a sheet in full colours goes to every engine
+    script, out = os.path.join(TMP, 'scraps.py'), os.path.join(TMP, 'scraps')
+    head = f"import sys\nsys.path.insert(0, {HERE!r})\nfrom forge import Forge\nimport bpy\nf = Forge('scraps', {out!r})\nfor i in range(12):\n    f.box('Base', 'A', (i * 1.5, i * 1.5 + 1), (-.5, .5), (0, 1))\n"
+    unwrap = "f.save(bake=False)\no = bpy.data.objects['A']\nbpy.context.view_layer.objects.active = o\no.select_set(True)\nbpy.ops.object.mode_set(mode='EDIT')\nbpy.ops.mesh.select_all(action='SELECT')\nbpy.ops.uv.smart_project(island_margin=.002)\nbpy.ops.object.mode_set(mode='OBJECT')\nbpy.ops.wm.save_mainfile()\n"
+    open(script, 'w').write(head + 'f.save()\n')
+    code, text = run(script)
+    if not code or 'NO SCRAPS' not in text:
+        return 'scraps', False, 'save() did not refuse'
+    for extra, wanted in (('', True), ("bpy.context.scene['uneven'] = 'bark'\nbpy.ops.wm.save_mainfile()\n", False)):
+        open(script, 'w').write(head + unwrap + extra)
+        run(script)
+        _, text = run(os.path.join(HERE, 'audit.py'), '--hang', 'floor', blend=os.path.join(out, 'scraps.blend'))
+        if ('FAIL scraps' in text) != wanted:
+            return 'scraps', False, text[-500:]
+    places = dict(steel=(0, 0, 200, 200))
+    open(script, 'w').write(head + f"import trimsheet\ntrimsheet.lay(f.parts, 256, {places}, dict(A='steel'), dict(steel=100))\nf.save(bake=False)\n")
+    run(script)
+    _, text = run(os.path.join(HERE, 'audit.py'), blend=os.path.join(out, 'scraps.blend'))
+    subprocess.run([sys.executable, '-c', f"import sys; sys.path.insert(0, {HERE!r}); from trimsheet import Sheet; s = Sheet(256, {places}); s.over('steel', (.2, .2, .2), 1); s.save({out!r}, 'scraps')"])
+    codes = [run(os.path.join(HERE, 'export.py'), out + '_' + p, '--preset', p, blend=os.path.join(out, 'scraps.blend'))[0] for p in ('unity', 'unreal', 'gltf')]
+    return 'scraps', 'PASS scraps 1 patches' in text and codes == [0, 0, 0], f'refused when saving, found by the audit, full colour sheet exported {codes}'
+
+
 def look(item):      # the example trees and haircuts still build and pass
     folder, kind, options = item
     out, name = os.path.join(TMP, folder + '_' + kind), dict(trees='oak', hair='hair', christmas_tree='tree')[folder]
@@ -161,7 +204,7 @@ SHOW = ['--show', 'Red:.5,Gold:.5,Cream:.5']
 LOOKS = [('trees', 'real', []), ('trees', 'cartoon', []), ('trees', 'retro', ['--crisp', 'Leaves,Bark']), ('hair', 'real', []), ('hair', 'cartoon', []), ('hair', 'retro', ['--crisp', 'Hair,Head']),
          ('christmas_tree', 'real', SHOW), ('christmas_tree', 'solid', SHOW + ['--crisp', 'Needles'])]
 with ThreadPoolExecutor(3) as pool:      # three Blenders at a time keeps the PC usable
-    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(lean, 0), (detail, 0), (trim, 0)] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
+    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(lean, 0), (detail, 0), (exploded, 0), (scraps, 0), (trim, 0)] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
 for name, ok, detail in results:
     print('PASS' if ok else 'FAIL', name, '-', detail)
 bad = sum(not ok for _, ok, _ in results)

@@ -38,4 +38,4 @@ else:
         cards(f, h, rows(h, cut, [(0, 26), (22, 26), (42, 26), (60, 24), (74, 20), (86, 12)]), .50, (.035, .17), curl=.16, flare=.07, loose=.05, seed=2)
     else:
         locks(f, h, rows(h, cut, [(10, 14), (64, 18), (84, 14)], jitter=.35), .62, .22, curl=.2, flare=.10, loose=.04, seed=3)
-f.save(bake='--no-bake' not in args)
+f.save(bake='--no-bake' not in args, uneven='hair')

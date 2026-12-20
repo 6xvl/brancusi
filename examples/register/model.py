@@ -172,4 +172,4 @@ for o in f.parts:      # plain plastic needs little texture, lettering needs a l
 tray = [v.co.y for o in f.parts if o['group'] == 'Drawer' for v in o.data.vertices]
 out = .79 * (max(tray) - min(tray))      # the till opens this far, the rest stays on its rails; what shows then has to stay
 f.lean({'Drawer': (0, -out, 0), 'Notes': (0, -out, 0)})
-f.save(bake='--no-bake' not in sys.argv)
+f.save(bake='--no-bake' not in sys.argv, uneven='made before the hand-laid sheet: copy its shapes, not its texture')

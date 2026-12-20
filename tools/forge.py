@@ -4,7 +4,7 @@ Import it from a model script started with Blender (see ../examples/crate.py):
     import sys; sys.path.insert(0, TOOLS); from forge import Forge
     f = Forge('crate', OUT)
     f.box('Post', 'Frame', (x0, x1), (y0, y1), (z0, z1))      # name = paint id, group = one colour = one mesh
-    f.save()                                                   # OUT/crate.blend, crate.json, baked crate_*.npy for painting
+    trimsheet.lay(f.parts, ...); f.save(bake=False)            # OUT/crate.blend, crate.json, on one hand-laid sheet
 
 A person is 5 units tall (1 unit = 1 Roblox stud; export.py turns it into metres), floor z = 0, front = -Y. Groups named in `clear` (Glass, Led)
 get no texture. copy() repeats a part without using more texture: every bolt, board and rail shares one painted original.
@@ -100,6 +100,7 @@ class Forge:
         self.detail_level = sys.argv[sys.argv.index('--detail') + 1] if '--detail' in sys.argv else detail
         assert self.detail_level in DETAIL, f'--detail is one of {list(DETAIL)}'
         self.near, self.poses = near, None
+        self.apart = {} if '--explode' in sys.argv else None
         self.pixel = DETAIL[self.detail_level] * near * 2 * math.tan(math.radians(35)) / 1080      # size of one screen pixel there
         self.name, self.out, self.clear, self.res = name, os.path.abspath(out), clear, res
         self.parts, self.copies, self.detail, self.leafy = [], [], {}, {}
@@ -276,6 +277,76 @@ class Forge:
         if self.detail_level == 'light':
             self.poses, self.floor = ({},) + poses, floor
 
+    def explode(self, ways=None, gap=.25):
+        """Every part is a closed mesh of its own and gets its edges and corner shade with the parts pulled away from each other, so none carries marks of its
+        neighbour: for things that move, open or get swapped. Also writes NAME_exploded.blend (frame 1 together, frame 40 apart). The normal file
+        stays assembled. `-- OUT --explode` does the same. ways = part or group -> direction, only where the automatic one is wrong: a vector, or
+        'x', 'y', 'z' = outward along that axis, so the left and the right one of a pair go opposite ways."""
+        self.apart, self.gap = dict(ways or {}), gap
+
+    def _spread(self):
+        """how far each part moves: biggest stays, every other one slides out along its own main axis until its box is free"""
+        bpy.context.view_layer.update()
+        boxes = {}
+        for o in self.parts + self.copies:
+            p = [o.matrix_world @ v.co for v in o.data.vertices]
+            boxes[o] = [Vector([pick(q[i] for q in p) for i in range(3)]) for pick in (min, max)]
+        size = lambda b: (b[1] - b[0]).length
+        order, gap, moves, placed = sorted(boxes, key=lambda o: -size(boxes[o])), getattr(self, 'gap', .25), {}, []
+        middle = sum(boxes[order[0]], Vector()) / 2
+        for o in order:
+            low, high = boxes[o]
+            way = self.apart.get(o.name.split('.')[0], self.apart.get(o['group'], (0, 0, 0)))
+            if isinstance(way, str):
+                k = 'xyz'.index(way)
+                way = [(1 if (low + high)[k] / 2 >= middle[k] else -1) * (i == k) for i in range(3)]
+            way = Vector(way)
+            if not way.length:
+                off = (low + high) / 2 - middle
+                off = Vector([off[i] / max(boxes[order[0]][1][i] - boxes[order[0]][0][i], 1e-6) for i in range(3)])
+                axis = max(range(3), key=lambda i: abs(off[i]))
+                way = Vector([(1 if off[i] >= 0 else -1) * (i == axis) for i in range(3)]) if off.length > 1e-4 else Vector((0, 0, 1))
+            way, move = way.normalized(), Vector()
+            for _ in range(2000):
+                hit = [b for b in placed if all(low[i] + move[i] < b[1][i] + gap and high[i] + move[i] > b[0][i] - gap for i in range(3))]
+                if not hit:
+                    break
+                move += way * gap * .5
+            moves[o] = move
+            placed.append((low + move, high + move))
+        return moves
+
+    def _write_exploded(self):
+        moves, mats, loose = self._spread(), {}, []
+        for o, move in moves.items():
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+            if any(len(e.link_faces) == 1 for e in bm.edges) and o['group'] not in self.leafy:
+                loose.append(o.name)
+            bm.free()
+            group = o['group']
+            mats.setdefault(group, bpy.data.materials.new(group))
+            if not o.data.materials:
+                o.data.materials.append(mats[group])
+            o['home'] = list(o.location)
+            for frame, at in ((1, o.location.copy()), (40, o.location + move)):
+                o.location = at
+                o.keyframe_insert('location', frame=frame)
+        self.scene['maps'], self.scene.frame_start, self.scene.frame_end = self.name, 1, 60
+        self.scene.frame_set(40)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(self.out, self.name + '_exploded.blend'), copy=True)
+        for o in moves:
+            o.animation_data_clear()
+            o.location = o['home']
+            o.data.materials.clear()
+        for mat in mats.values():
+            bpy.data.materials.remove(mat)
+        del self.scene['maps']
+        self.scene.frame_set(1)
+        bpy.context.view_layer.update()
+        print('EXPLODE', self.name, len(moves), 'parts apart, not closed by themselves:', ', '.join(sorted(set(loose))) or 'none')
+
     def _strip(self):
         users, solid = {}, []
         for o in self.parts + self.copies:
@@ -357,8 +428,17 @@ class Forge:
         return tree.ray_cast(at, d, far)[0] is None
 
     # ---- one atlas, the bakes paintkit.py needs, one mesh per colour
-    def save(self, bake=True):
+    def save(self, bake=True, uneven=None):
+        """bake=False: the faces already lie on a hand-laid sheet (trimsheet.py), or there is no texture yet. The way for everything people made.
+        uneven='why': an automatic patch per face, only for what looks different all over: bark, leaves, cloth, hair, rock, worn wood."""
+        if bake and not uneven:
+            sys.exit('NO SCRAPS: an automatic unwrap cuts the texture into hundreds of scraps. Lay one small sheet by hand with trimsheet.py (props.md, "Painting"), then f.save(bake=False). '
+                     "Only for bark, leaves, cloth, hair, rock or worn wood: f.save(uneven='what it is').")
+        if uneven:
+            self.scene['uneven'] = str(uneven)
         full = None
+        if self.apart is not None:      # pulled apart nothing is hidden
+            self.poses = None
         if self.poses:
             full = self.name + '_full.blend'
             groups, _ = self._join()
@@ -384,6 +464,8 @@ class Forge:
             count[1] += sum(len(p.vertices) - 2 for p in o.data.polygons)
         sides = [len(p.vertices) for o in self.parts + self.copies for p in o.data.polygons]
         cost = dict(sorted(cost.items(), key=lambda q: -q[1][1]))
+        if self.apart is not None:
+            self._write_exploded()
         _, report = self._join()
         for o in self.parts + self.copies:
             bpy.data.objects.remove(o)
@@ -468,11 +550,12 @@ class Forge:
             o.hide_render = o['group'] in self.clear      # glass must not darken what is behind it
         # one joined stand-in: baking hundreds of small parts one after the other takes minutes, this takes seconds
         bpy.ops.object.select_all(action='DESELECT')
-        twins = []
+        twins, moves = [], self._spread() if self.apart is not None else {}
         for o in painted:
             twin = o.copy()
             twin.data = o.data.copy()
             twin.data.attributes.new('pid', 'FLOAT', 'FACE').data.foreach_set('value', [float(o['pid'])] * len(o.data.polygons))
+            twin.data.attributes.new('apart', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', [c for _ in twin.data.vertices for c in moves.get(o, (0, 0, 0))])
             self.scene.collection.objects.link(twin)
             twin.select_set(True)
             twins.append(twin)
@@ -483,6 +566,11 @@ class Forge:
         self.scene.world = bpy.data.worlds.new('w')
         self.scene.world.light_settings.distance = 1.2
         for kind, samples in (('pos', 1), ('nrm', 1), ('id', 1), ('edge', 16), ('ao', 64)):
+            if kind == 'edge' and moves:      # positions are the assembled ones, edges and corner shade are taken apart
+                for v, a in zip(whole.data.vertices, whole.data.attributes['apart'].data):
+                    v.co += Vector(a.vector)
+                for o in self.copies:
+                    o.location += moves[o]
             image = bpy.data.images.new(kind, self.res, self.res, float_buffer=True, alpha=True)
             image.colorspace_settings.name = 'Non-Color'
             image.generated_color = (0, 0, 0, 0)
@@ -525,3 +613,5 @@ class Forge:
         bpy.data.objects.remove(whole)
         for o in self.parts + self.copies:
             o.hide_render = False
+        for o in self.copies:
+            o.location -= moves.get(o, Vector())

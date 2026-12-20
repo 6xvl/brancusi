@@ -26,4 +26,4 @@ run(f,'Frame','Frame',path,[(0,-.345),(.02,-.365),(.31,-.365),(.33,-.345),(.33,-
 run(f,'Seal','Seal',path,[(-.115,.18),(-.105,.145),(-.06,.128),(-.015,.145),(-.005,.18)],False,0)
 for z in (1.05,4.45,7.85): f.box('Frame hinge','FrameMetal',(-2.44,-2.185),(-.385,-.35),(z-.31,z+.31),.006); [screw(f,'FrameMetal',(-2.34,-.383,z+d),r=.028) for d in (-.2,0,.2)]; f.box('Knuckle web','FrameMetal',(-2.235,-2.150),(-.375,-.19),(z-.302,z-.194),.006); f.box('Knuckle web','FrameMetal',(-2.235,-2.150),(-.375,-.19),(z+.194,z+.302),.006)
 f.box('Strike','FrameMetal',(2.155,2.17),(-.09,.09),(3.95,4.67),.003)
-f.save()
+f.save(uneven='made before the hand-laid sheet: copy its shapes, not its texture')

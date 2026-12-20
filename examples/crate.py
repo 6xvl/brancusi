@@ -25,4 +25,4 @@ for row in range(3):
     f.copy(end, (0, 0, up), mirror=True)
     f.copy(nail, (0, 0, up), mirror=True)
 f.box('Floor', 'Wood', (-W + .05, W - .05), (-D + .05, D - .05), (.06, .14), .01)
-f.save()
+f.save(uneven='worn wood')

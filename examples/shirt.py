@@ -70,4 +70,4 @@ def vest(x,seed):
 
 vest(0, 1)
 bar(f, 'Rail', 'Metal', [(-.8, 0, 0), (-.8, 0, H), (.8, 0, H), (.8, 0, 0)], .05)
-f.save('--no-bake' not in sys.argv)
+f.save('--no-bake' not in sys.argv, uneven='cloth')

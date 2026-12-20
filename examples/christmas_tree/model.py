@@ -117,4 +117,4 @@ for i, (x, y, w, d, h, turn, paper) in enumerate(L.GIFTS):
         o.data.transform(m)
 f.more_pixels('Boughs', .2)
 f.more_pixels('Trunk', .5)
-f.save(bake='--no-bake' not in args)
+f.save(bake='--no-bake' not in args, uneven='a tree')

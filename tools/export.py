@@ -85,24 +85,26 @@ if painted and preset != 'roblox':
     info = json.load(open(base + '.json'))
     if 'groups' not in info:
         sys.exit('this model was saved by an older forge.py: run its model.py and paint.py again')
-    if not os.path.exists(base + '_id.npy'):
-        sys.exit('this model uses a hand-laid sheet (trimsheet.py): its clear parts only work with --preset roblox. For this engine let save() bake and paint it with paintkit.py')
-    ids = np.rint(np.load(base + '_id.npy')[..., 0]).astype(int)
+    sheet = not os.path.exists(base + '_id.npy')      # laid out by hand with trimsheet.py
+    if sheet and read('color')[..., 3].min() < .99:
+        sys.exit('this hand-laid sheet has clear parts, which only --preset roblox can fill. Paint every patch in its full colour (trimsheet.py, top) and export again')
+    ids = np.zeros(read('color').shape[:2], int) if sheet else np.rint(np.load(base + '_id.npy')[..., 0]).astype(int)
     textured = set(info['groups'].values())
-    missing = textured - set(colours)
+    missing = set() if sheet else textured - set(colours)
     if missing:
         sys.exit(f'this preset paints the colours into the texture: --colors needs {sorted(missing)} too')
     colour, rough, metal = read('color'), read('rough')[..., :1], read('metal')[..., :1]
     paint = np.full(ids.shape + (3,), .5)
     for pid, g in info['groups'].items():
-        paint[ids == int(pid)] = rgb(colours[g])
+        if not sheet:
+            paint[ids == int(pid)] = rgb(colours[g])
     cover = colour[..., 3:]      # clear = the paint shows: what Roblox does live, done here once
     files['BaseColor'] = write('BaseColor', to_srgb(to_linear(colour[..., :3]) * cover + to_linear(paint) * (1 - cover)))
     normal = read('normal')[..., :3].copy()
     if preset == 'unreal':
         normal[..., 1] = 1 - normal[..., 1]      # DirectX: green points down
     files['Normal'] = write('Normal', normal)
-    shade = np.where(ids[..., None] > 0, np.load(base + '_ao.npy')[..., :1], 1)
+    shade = np.ones(ids.shape + (1,)) if sheet else np.where(ids[..., None] > 0, np.load(base + '_ao.npy')[..., :1], 1)
     if preset == 'unity':
         files['MetallicSmoothness'] = write('MetallicSmoothness', np.dstack([metal, metal, metal, 1 - rough]))
         files['Occlusion'] = write('Occlusion', np.dstack([shade] * 3))

@@ -4,7 +4,8 @@ Use it for anything people made (machines, furniture, shop fittings). Keep paint
 places = {name: (left, top, width, height)} in pixels from the top left, shared by both halves:
   paint:  s = Sheet(1024, places); s.flat('steel', rough=.36); s.over('steel', colour, strength); s.draw('logo', studs, function); s.save(OUT, 'name')
   model:  lay(f.parts, 1024, places, stuff={'Body': 'steel'}, dense={'steel': 106}, pictures=function); f.save(bake=False)
-Clear pixels show the part's own colour, so a swatch serves every colour and the part can still be recoloured."""
+Clear pixels show the part's own colour, so a swatch serves every colour and the part can still be recoloured (Roblox). For every other engine
+paint each patch in its full colour: s.over('steel', (.14, .14, .15), 1). Then one material does it all and export.py takes it anywhere."""
 import math, os
 import numpy as np
 
@@ -67,6 +68,11 @@ class Sheet:
         for q in self.places:      # no slope across the border of two places
             n[self.box(q)][[0, -1]] = n[self.box(q)][:, [0, -1]] = (0, 0, 1)
         n /= np.linalg.norm(n, axis=2, keepdims=True)
+        used = np.zeros_like(self.alpha, bool)
+        for q in self.places:
+            used[self.box(q)] = True
+        if self.alpha[used].min() > .99:      # every patch has its full colour: the empty ground must not count as clear
+            self.alpha[:] = 1
         for kind, a in (('color', np.dstack([self.rgb, self.alpha])), ('rough', np.clip(self.rough, .05, 1)), ('metal', self.metal), ('normal', n * .5 + .5)):
             Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(out, f'{name}_{kind}.png'))
         print('SHEET', self.size, f'{sum(w * h for _, _, w, h in self.places.values()) / self.size ** 2:.0%} used,', len(self.places), 'places')

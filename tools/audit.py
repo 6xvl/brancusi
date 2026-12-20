@@ -11,6 +11,9 @@ glued      bars butted into a frame, door or handle that should be ONE mesh: flu
            end to end. --jointed Wood = that group really is made of separate boards (a crate, a pallet). Straight to the axes only
 buried     a part that nobody can see because it sits inside others (not glass, not a pile of the same group). --show Bauble:.6 = every loose piece of the group Bauble must be at least
            60% outside the solid parts: use it for decoration, buttons, labels, fruit
+scraps     the texture is one hand-laid sheet that uses its patches again (trimsheet.py), not a scrap per face. More than 40 separate patches fail,
+           whatever made them. Only models saved with f.save(uneven='bark') may have more
+exploded   check the assembled NAME.blend, never NAME_exploded.blend: pulled apart, every part floats
 cards      leaf cards (f.cards) are open on purpose: only flicker and floating look at them
 fit        FIT.json: {"max_size": [w, d, h], "slots": [{"at": [x, y, z], "size": [w, d, h]}]}; at = middle of the slot's bottom
 Put glass and light panels in --skip only if they are meant to be open. Exits 1 on any FAIL.
@@ -84,6 +87,39 @@ size = high - low
 for o in leaves:
     picture = os.path.join(os.path.dirname(bpy.data.filepath), o['cards'])
     print('CARDS', o.name, len(o.data.polygons), 'faces, picture', o['cards'], '' if os.path.exists(picture) else 'NOT DRAWN YET')
+def patches():
+    """how many separate places of the sheet the model uses: pieces that lie on each other count once"""
+    boxes = []
+    for o in objects:
+        if not o.data.uv_layers or o in leaves:
+            continue
+        uv, top = o.data.uv_layers[0].data, {}
+
+        def root(k):
+            while top.setdefault(k, k) != k:
+                k = top[k]
+            return k
+        ties = {}
+        for p in o.data.polygons:
+            keys = [(round(uv[i].uv.x, 4), round(uv[i].uv.y, 4)) for i in p.loop_indices]
+            for k in keys[1:]:
+                top[root(k)] = root(keys[0])
+            ties[p.index] = keys
+        own = {}
+        for keys in ties.values():
+            b = own.setdefault(root(keys[0]), [9e9, 9e9, -9e9, -9e9])
+            for x, y in keys:
+                b[:] = min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)
+        boxes += [b for b in own.values() if (b[2] - b[0]) * (b[3] - b[1]) < .9]      # a screen has a picture of its own
+    found = []
+    for b in sorted(boxes, key=lambda b: -(b[2] - b[0]) * (b[3] - b[1])):      # biggest first: whatever lies inside it is the same patch
+        if not any(b[0] < q[2] and b[2] > q[0] and b[1] < q[3] and b[3] > q[1] or (q[0] - 1e-4 <= b[0] and b[2] <= q[2] + 1e-4 and q[1] - 1e-4 <= b[1] and b[3] <= q[3] + 1e-4) for q in found):
+            found.append(b)
+    return len(found)
+
+
+count, why = patches(), bpy.context.scene.get('uneven')
+result('scraps', count > 40 and not why, f'{count} patches' + (f', allowed for {why}' if why else '') + (': lay one sheet by hand with trimsheet.py' if count > 40 and not why else ''))
 print('SIZE', [round(x, 3) for x in size], 'triangles', sum(len(f) - 2 for f in faces), 'objects', len(objects))
 
 if '--sheets' in args:

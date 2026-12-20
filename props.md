@@ -71,6 +71,21 @@ Faces buried in another part still use texture: keep the overlap short, and give
 
 Holes in pegboard, slots, brushed metal, screws under .05 studs: paint them (normal + colour), do not model them.
 
+## Exploded mode
+
+Build and bake with the parts pulled away from each other: `f.explode()` before `f.save()`, or `-- OUT --explode`.
+
+- **When:** the thing has parts that move, open, come off or get swapped (gun, till, drawer, toy), and whenever a detailed model is copied onto a
+  light one: pulled apart, no part's picture lands on its neighbour. A crate or a shelf does not need it.
+- **Each part stands alone:** one closed mesh, finished on the sides that will be covered too. Never cut one part with another and never shape it
+  from its neighbour's mesh. Two parts that must match (a U in the frame, the nose that sits in it) read the same numbers from `layout.py`, with a
+  small gap. Simple, clean topology: few large faces, one bevel, shallow detail in the texture.
+- **You get:** `NAME.blend` assembled as always, and `NAME_exploded.blend` with every part as its own object (frame 1 together, frame 40 apart).
+  Corner shade and worn edges are baked apart. The line `EXPLODE` names parts that are not closed by themselves: fix those.
+- A part flies the wrong way? `f.explode({'Slide': (0, 0, 1), 'Magazine': (0, 0, -1), 'Lever': 'x'})`, by part or group. A letter means outward along that axis,
+  which sends a left and right pair opposite ways.
+- `audit.py` checks the assembled file. Look at both: `view.py` takes the exploded file too, with the same `--colors`.
+
 ## How fine
 
 Clean topology is always on. How many triangles is the user's choice, not yours. No answer? Use `normal` and say the other two exist.
@@ -107,8 +122,16 @@ First choose how the texture is laid out. Open the finished sheet at full size: 
   - Swatch as big as the biggest part that uses it, at about 100 pixels per stud; labels 300 to 500. 1024 is usually enough.
   - The ground behind a label gets the same brushing or grain as the swatch round it, or a box shows on the panel.
   - Read the `LAY` line: `never used` and `no flat face for` must both say none.
-  - It leaves out baked corner shade, and it exports for Roblox only, because the clear parts take the colour of each group there.
-- **Things that look different all over** (worn crate, tree, rock, cloth), and every other engine: a patch per face with `tools/paintkit.py`, as below.
+  - Roblox: leave the paint clear, each group gives its colour. **Every other engine: paint each patch in its full colour**, one material for the
+    whole model. `export.py` takes both. "It is not for Roblox" is never a reason for scraps.
+  - A side full of marks (a gun's slide, a grip, a till's front) is ONE whole picture, upright, used by the left and the right. Give the right side
+    a picture of its own only when there is lettering on it, or it reads backwards. A round edge is rolled out flat, so a pattern runs round it.
+  - A light and a detailed version share the same sheet. Never copy the detailed one onto scraps of the light one.
+  - A pattern (grip, knurling, leather) belongs in the roughness map first, shiny on dull, with a little relief under it.
+  - **The tools refuse anything else.** `f.save()` stops without a hand-laid sheet, and `audit.py` fails a model with more than 40 separate
+    patches (`scraps`), whatever made them.
+- **Things that look different all over**, and only those (bark, leaves, cloth, hair, rock, worn wood): a patch per face with `tools/paintkit.py`, as
+  below, and `f.save(uneven='bark')`. A machine, tool, weapon or piece of furniture is never one of them, worn or not.
 
 Every map and its rules are in `engines.md`.
 
@@ -152,6 +175,7 @@ Ask what the thing is, who made it and where it stands, and look at the letterin
 | holes | open edges | a face was deleted, or a mirrored half was not welded on the middle line |
 | see-through | a back face is seen first | flipped normals, or a hollow part without its inside faces |
 | flicker | two faces in one place | set the smaller one back .01 |
+| scraps | an automatic unwrap: hundreds of little patches | lay one sheet by hand, "Painting" above |
 | razor | unbevelled outside edge | give it a bevel, or bury the edge in another part |
 | glued | level bars meeting at a corner, a T or end to end | rebuild as one mesh with `run`, `slab` or `bar`. `--jointed Wood` only for things really nailed from boards: crate, pallet |
 | floating | an island that touches nothing held up | extend it by .02 into its neighbour. `--hang wall` or `ceiling` for mounted things |

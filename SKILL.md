@@ -52,6 +52,7 @@ most looked-at first. Never put a room's props in one script. Plain fillers (a c
    recognise it. Below that, every size and position that both the model and the paint need.
 
 **4. Choose a shape for each piece** (table in `props.md`), then write `model.py`. One real thing = one mesh.
+   - Parts that move or come off? Build in exploded mode: every part closed and independent of its neighbours (`props.md`).
    - The main body is one side profile or one moulded housing with its cut-outs in it, never a stack of boxes.
    - Products look moulded because of `plate` and `housing`: rounded corners AND rounded rims. A raw box is for hidden parts only.
    - A machine or piece of furniture takes 40-70 shapes. Under 25 means you are drawing a symbol of it: go back to the photos.
@@ -107,7 +108,9 @@ Not covered: characters (only their hair), rigging, animation.
 7. **No playtest unless asked**, and never stop theirs. Work in the editor and say what is therefore unproven.
 8. **One thing = one mesh.** A door, frame, window ring or handle is never boxes pushed together.
 9. **Never judge from one far picture**, and never show the user something you have not looked at close up.
-10. Keep a backup of what you replace. Deleted something you expected to find? They may have done it on purpose: ask.
+10. **No scrap textures, ever.** Anything people made gets one small sheet laid out by hand that uses its patches again (`trimsheet.py`), in every
+    engine, at every level of detail. No `smart_project`, no baking onto an automatic unwrap. `f.save()` and `audit.py` refuse it.
+11. Keep a backup of what you replace. Deleted something you expected to find? They may have done it on purpose: ask.
 
 ## Commands
 
@@ -117,6 +120,7 @@ Two Blender bakes or renders at a time, not more.
 
 ```bash
 $B -b --python-exit-code 3 -P model.py -- out --no-bake     # shape only, seconds. --detail light | normal | high = the user's choice
+$B -b --python-exit-code 3 -P model.py -- out --explode     # parts pulled apart: for things that move or come apart ("Exploded mode" in props.md)
 $B -b out/NAME.blend -P $T/audit.py -- --fit fit.json         # pass or fail. --jointed Wood for things really nailed from boards, --show Ball:.5 for decoration that must be seen
 $B -b out/NAME.blend -P $T/view.py -- out/v0 --close          # all sides and close-ups on one sheet: close.png
 $B -b --python-exit-code 3 -P model.py -- out               # the same with the bake
@@ -140,6 +144,7 @@ python $T/test_tools.py                                       # after changing a
 - [ ] the eight views were read in full, and the last round found nothing
 - [ ] no raw boxes, no empty big surface, no covered or jagged lettering, a font that suits the object, nothing that ends in nothing
 - [ ] fits the old footprint; recolours by one colour per group
+- [ ] the texture is one hand-laid sheet: opened at full size, a stranger can say what every patch is (`scraps` passes)
 - [ ] textures read at full size for rule 3; the `TOPOLOGY` line says 0 larger, the triangles fit the detail the user chose
 - [ ] exported with the preset of their engine, the printed size compared with the real object
 - [ ] the user's yes before any upload; what was not checked is in the report

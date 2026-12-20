@@ -1,4 +1,6 @@
-"""Paint a forge.py prop with numpy (system Python, needs Pillow). See ../examples/crate_paint.py.
+"""Only for things that look different all over: bark, leaves, cloth, hair, rock, worn wood. Anything people made gets trimsheet.py instead.
+
+Paint a forge.py prop with numpy (system Python, needs Pillow). See ../examples/crate_paint.py.
 
     from paintkit import Paint, sheet, label, use_font
     p = Paint('crate', OUT)
