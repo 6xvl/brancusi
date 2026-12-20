@@ -97,7 +97,20 @@ a few percent is right, 90 means you painted the colour in and it cannot be reco
 
 ## Painting
 
-`tools/paintkit.py`; every map and its rules are in `engines.md`.
+First choose how the texture is laid out. Open the finished sheet at full size: if a stranger cannot say what each patch is, it is the wrong way.
+
+- **Things people made** (machine, furniture, shelf, shop fitting): one small sheet laid out by hand, `tools/trimsheet.py`. One swatch per
+  material that every part uses again, one strip for worn edges, one patch of beans or cloth, every label once, whole and upright.
+  An automatic unwrap gives each of a thousand little faces its own scrap, cuts names in pieces and spends most of the sheet on
+  faces nobody sees. Merging equal scraps afterwards does not save it: lay it out first.
+  Start from `examples/coffee/`: `atlas.py` (the plan), `lay.py` (what goes where), `paint.py` (the drawing).
+  - Swatch as big as the biggest part that uses it, at about 100 pixels per stud; labels 300 to 500. 1024 is usually enough.
+  - The ground behind a label gets the same brushing or grain as the swatch round it, or a box shows on the panel.
+  - Read the `LAY` line: `never used` and `no flat face for` must both say none.
+  - It leaves out baked corner shade, and it exports for Roblox only, because the clear parts take the colour of each group there.
+- **Things that look different all over** (worn crate, tree, rock, cloth), and every other engine: a patch per face with `tools/paintkit.py`, as below.
+
+Every map and its rules are in `engines.md`.
 
 - Wear has a cause: dirt in corners (`p.ao`), worn edges (`p.edge`), scuffs near the floor. Too much reads as smudges: white
   furniture suffers most. For new-looking goods keep corner shading only.
@@ -109,7 +122,7 @@ a few percent is right, 90 means you painted the colour in and it cannot be reco
 - Lettering and labels: `u, v, n = p.plane(origin, right, up)` gives a flat panel in space, `p.decal(p.part('Panel') * (n > .9), u, v, size, sheet(size,
   900, draw, dense))` lays a drawn picture on it. `dense` = the part's pixels per stud; `f.more_pixels` raises it.
 - Loose goods in a bin (beans, sweets, coins): one block with the pieces painted by nearest point, see the beans in
-  `examples/coffee/paint.py`, and a few dozen real ones on top.
+  `examples/coffee/paint.py` (`beans`), and a few dozen real ones on top.
 - Clear tubs vanish in pictures and in the game, so the lid seems to float. Give them corner posts or a rim, and fill them up.
 
 ## Lettering: choose the font for the object

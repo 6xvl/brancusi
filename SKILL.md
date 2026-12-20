@@ -61,7 +61,8 @@ most looked-at first. Never put a room's props in one script. Plain fillers (a c
 **5. Build without baking, run `audit.py`, render `--close`.** Put the sheet next to the photos. Fix shape and proportion NOW. Do not paint a
    wrong shape.
 
-**6. Paint** (`paint.py`; read the example's `paint.py` now, not earlier): material first (brushed, grained, glossy), then shading in corners, then
+**6. Paint** (`paint.py`; read the example's `paint.py` now, not earlier). Choose the layout first ("Painting" in `props.md`): machines and
+   furniture get one small hand-laid sheet that uses its swatches again (`trimsheet.py`), not a scrap per face. Then material first (brushed, grained, glossy), then shading in corners, then
    sharp lettering with `p.decal` + `sheet` + `label`, in the right language and in a font you chose for this object ("Lettering" in
    `props.md`), then seams and screws. Screens get a real drawn picture. A big surface with nothing on it looks unfinished: a seam, a vent, a label or a name belongs there. Clean beats dirty.
 
@@ -80,7 +81,7 @@ sharing a few good texture sheets between all pieces.
 
 | Making | Read | Start from |
 |---|---|---|
-| Machine, appliance, anything with a screen or labels | `props.md` | `layout.py` and `model.py` in `examples/coffee/`; only for many small parts `examples/register/` |
+| Machine, appliance, anything with a screen or labels | `props.md` | `layout.py`, `atlas.py` and `model.py` in `examples/coffee/`; only for many small parts `examples/register/` |
 | Furniture | `props.md` | `examples/crate.py` + `crate_paint.py`; `examples/shelf/` for construction |
 | Door, frame, window, handle | `props.md` | `examples/door.py` |
 | Clothes; broom or other simple retro prop | `props.md` | `examples/shirt.py`; `examples/broom.py` |

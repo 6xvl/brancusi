@@ -103,6 +103,7 @@ for s in (-1, 1):
 # ---- side vents, back panel, water hose and mains cable going into real sockets
 for s in (-1, 1):
     grille(f, 'SideVent', 'Dark', frame((s * (W + .068), .95, 2.55), (0, s, 0), (0, 0, 1)), .62, .80, -.01, .014, 1, 9, .06, (1, .5), .005)
+plate(f, 'VentBack', 'Rubber', frame((W + .060, .95, 2.55), (0, 1, 0), (0, 0, 1)), .58, .76, .02, -.01, .011, .002); plate(f, 'VentBack', 'Rubber', frame((-W - .060, .95, 2.55), (0, -1, 0), (0, 0, 1)), .58, .76, .02, -.01, .011, .002)
 BK = frame((0, D1, 1.95), (-1, 0, 0), (0, 0, 1))
 plate(f, 'BackPanel', 'Body', BK, 1.80, 2.60, .07, -.02, .022, .010)
 for x, z in ((-.55, .46), (.45, .46)): turned(f, 'Socket', 'Dark', (x, D1 + .02, z), [(.11, -.03), (.11, .03), (.095, .045), (.06, .05), (.055, .10), (0, .10)], '+y', 20)
@@ -115,7 +116,6 @@ f.lathe('Cup', 'Paper', (cx, cy), [(0, cz + .0), (.17, cz), (.175, cz + .004), (
 f.lathe('Coffee', 'Coffee', (cx, cy), [(0, cz + .40), (.212, cz + .405), (.2165, cz + .44), (.20, cz + .443), (0, cz + .441)], 40)
 f.lathe('Sleeve', 'Sleeve', (cx, cy), [(.15, cz + .13), (.1945, cz + .13), (.199, cz + .134), (.2285, cz + .375), (.2245, cz + .38), (.18, cz + .38)], 40)
 
-for o in f.parts:
-    n = o.name.split('.')[0]
-    f.more_pixels(o.name, 2.4 if n in ('SpoutBadge', 'Sleeve') else 1.5 if n in ('HeapL', 'HeapR', 'BinFront', 'BackPanel') else 1.15 if n in ('Chassis', 'CheekL', 'CheekR', 'Grille', 'Spout') else .6)
-f.save('--no-bake' not in sys.argv)
+from lay import lay
+lay(f.parts)
+f.save(bake=False)

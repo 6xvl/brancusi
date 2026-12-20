@@ -85,6 +85,8 @@ if painted and preset != 'roblox':
     info = json.load(open(base + '.json'))
     if 'groups' not in info:
         sys.exit('this model was saved by an older forge.py: run its model.py and paint.py again')
+    if not os.path.exists(base + '_id.npy'):
+        sys.exit('this model uses a hand-laid sheet (trimsheet.py): its clear parts only work with --preset roblox. For this engine let save() bake and paint it with paintkit.py')
     ids = np.rint(np.load(base + '_id.npy')[..., 0]).astype(int)
     textured = set(info['groups'].values())
     missing = textured - set(colours)

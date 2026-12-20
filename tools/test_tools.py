@@ -130,6 +130,24 @@ def detail(_):      # the same script at three levels: finer each time, quads on
     return 'detail', count[0] < count[1] < count[2], f'triangles light, normal, high {count}'
 
 
+def trim(_):      # labels land whole in their own place, a label beside the part is reported, overlapping places are refused, other engines say no
+    script, out = os.path.join(TMP, 'trim.py'), os.path.join(TMP, 'trim')
+    places = dict(steel=(0, 0, 128, 128), name=(132, 0, 64, 32), edge=(0, 132, 256, 8))
+    open(script, 'w').write(f"import sys\nsys.path.insert(0, {HERE!r})\nfrom forge import Forge\nimport trimsheet\nf = Forge('trim', {out!r})\nf.box('Base', 'A', (-1, 1), (-1, 1), (0, 1))\n"
+                            f"trimsheet.lay(f.parts, 256, {places}, dict(A='steel'), dict(steel=60), lambda n: [('name', (0, -1, .5), (1, 0, 0), (0, 0, 1), .8, .4), ('name', (0, -3, .5), (1, 0, 0), (0, 0, 1), .8, .4)], edge='edge', edged=('steel',))\nf.save(bake=False)\n"
+                            "import bpy\no = bpy.data.objects['A']\nuv = o.data.uv_layers[0].data\nq = [p for p in o.data.polygons if all(uv[i].uv.x * 256 > 131 and uv[i].uv.y * 256 > 223 for i in p.loop_indices)]\n"
+                            "v = [o.data.vertices[i].co for p in q for i in p.vertices]\nprint('WINDOW', *[round(max(c[i] for c in v) - min(c[i] for c in v), 2) + 0 for i in (0, 2)], 'mirrored', any(p.normal.y > -.9 for p in q))\n")
+    code, text = run(script)
+    if code or 'WINDOW 0.8 0.4 mirrored False' not in text or "no flat face for: ['name on Base']" not in text:
+        return 'trim sheet', False, text[-500:]
+    draw = f"import sys; sys.path.insert(0, {HERE!r}); from trimsheet import Sheet; s = Sheet(256, %s); s.flat('steel', rough=.3); s.save({out!r}, 'trim')"
+    good = subprocess.run([sys.executable, '-c', draw % places], capture_output=True, text=True)
+    bad = subprocess.run([sys.executable, '-c', draw % dict(places, name=(100, 0, 64, 32))], capture_output=True, text=True)
+    codes = [run(os.path.join(HERE, 'export.py'), out + '_' + p, '--preset', p, blend=os.path.join(out, 'trim.blend')) for p in ('roblox', 'unity')]
+    ok = good.returncode == 0 and 'overlap' in bad.stderr and codes[0][0] == 0 and codes[1][0] != 0 and 'hand-laid sheet' in codes[1][1]
+    return 'trim sheet', ok, 'label whole, strays reported, overlap and other engines refused' if ok else (good.stderr + bad.stderr + codes[0][1] + codes[1][1])[-500:]
+
+
 def look(item):      # the example trees and haircuts still build and pass
     folder, kind, options = item
     out, name = os.path.join(TMP, folder + '_' + kind), dict(trees='oak', hair='hair', christmas_tree='tree')[folder]
@@ -143,7 +161,7 @@ SHOW = ['--show', 'Red:.5,Gold:.5,Cream:.5']
 LOOKS = [('trees', 'real', []), ('trees', 'cartoon', []), ('trees', 'retro', ['--crisp', 'Leaves,Bark']), ('hair', 'real', []), ('hair', 'cartoon', []), ('hair', 'retro', ['--crisp', 'Hair,Head']),
          ('christmas_tree', 'real', SHOW), ('christmas_tree', 'solid', SHOW + ['--crisp', 'Needles'])]
 with ThreadPoolExecutor(3) as pool:      # three Blenders at a time keeps the PC usable
-    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(lean, 0), (detail, 0)] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
+    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(lean, 0), (detail, 0), (trim, 0)] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
 for name, ok, detail in results:
     print('PASS' if ok else 'FAIL', name, '-', detail)
 bad = sum(not ok for _, ok, _ in results)

@@ -5,7 +5,7 @@ Every `model.py` runs in Blender and takes an output folder; every `paint.py` ru
 | Example | Shows |
 |---|---|
 | `crate.py`, `crate_paint.py` | the smallest complete prop: start here. Audit it with `--jointed Wood`, it really is nailed from boards |
-| `coffee/` | a whole product made with the recipe in `SKILL.md` (`layout.py`, `model.py`, `paint.py`). Start machines from it |
+| `coffee/` | a whole product made with the recipe in `SKILL.md` on one hand-laid 1024 sheet: `layout.py` sizes, `atlas.py` the sheet, `lay.py` what goes where, `model.py`, `paint.py`. Start machines from it |
 | `register/` | a Korean shop register with screens, key panel, printer and sliding till. `screens.py` draws the two screens. Audit it with `--jointed Drawer`, the till has loose dividers |
 | `door.py` | frame, leaf with a window, knobs: every piece one mesh |
 | `shirt.py` | cloth simulation on a hanger |
