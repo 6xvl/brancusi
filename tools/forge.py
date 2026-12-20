@@ -466,9 +466,11 @@ class Forge:
         cost = dict(sorted(cost.items(), key=lambda q: -q[1][1]))
         if self.apart is not None:
             self._write_exploded()
-        _, report = self._join()
+        made, report = self._join()
         for o in self.parts + self.copies:
             bpy.data.objects.remove(o)
+        for o in made:      # a part with the name of its group had taken it
+            o.name = o.data.name = o.name.split('.')[0]
         if full:
             self.scene['full'] = full
         json.dump(dict(ids=names, groups=kinds, triangles=report, parts=cost), open(os.path.join(self.out, self.name + '.json'), 'w'), indent=1)

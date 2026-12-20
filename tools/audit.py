@@ -11,8 +11,8 @@ glued      bars butted into a frame, door or handle that should be ONE mesh: flu
            end to end. --jointed Wood = that group really is made of separate boards (a crate, a pallet). Straight to the axes only
 buried     a part that nobody can see because it sits inside others (not glass, not a pile of the same group). --show Bauble:.6 = every loose piece of the group Bauble must be at least
            60% outside the solid parts: use it for decoration, buttons, labels, fruit
-scraps     the texture is one hand-laid sheet that uses its patches again (trimsheet.py), not a scrap per face. More than 40 separate patches fail,
-           whatever made them. Only models saved with f.save(uneven='bark') may have more
+scraps     the texture is one hand-laid sheet that uses its patches again (trimsheet.py), not a scrap per face. More than 40 separate patches that
+           are hardly used twice fail, whatever made them. Only models saved with f.save(uneven='bark') may have more
 exploded   check the assembled NAME.blend, never NAME_exploded.blend: pulled apart, every part floats
 cards      leaf cards (f.cards) are open on purpose: only flicker and floating look at them
 fit        FIT.json: {"max_size": [w, d, h], "slots": [{"at": [x, y, z], "size": [w, d, h]}]}; at = middle of the slot's bottom
@@ -115,11 +115,12 @@ def patches():
     for b in sorted(boxes, key=lambda b: -(b[2] - b[0]) * (b[3] - b[1])):      # biggest first: whatever lies inside it is the same patch
         if not any(b[0] < q[2] and b[2] > q[0] and b[1] < q[3] and b[3] > q[1] or (q[0] - 1e-4 <= b[0] and b[2] <= q[2] + 1e-4 and q[1] - 1e-4 <= b[1] and b[3] <= q[3] + 1e-4) for q in found):
             found.append(b)
-    return len(found)
+    return len(found), len(boxes)
 
 
-count, why = patches(), bpy.context.scene.get('uneven')
-result('scraps', count > 40 and not why, f'{count} patches' + (f', allowed for {why}' if why else '') + (': lay one sheet by hand with trimsheet.py' if count > 40 and not why else ''))
+(count, pieces), why = patches(), bpy.context.scene.get('uneven')
+scrappy = count > 40 and (count > 120 or count > .25 * pieces)      # on a good sheet hundreds of faces lie on the same few patches
+result('scraps', scrappy and not why, f'{count} patches' + (f', allowed for {why}' if why else '') + (': lay one sheet by hand with trimsheet.py' if scrappy and not why else ''))
 print('SIZE', [round(x, 3) for x in size], 'triangles', sum(len(f) - 2 for f in faces), 'objects', len(objects))
 
 if '--sheets' in args:
