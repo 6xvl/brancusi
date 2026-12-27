@@ -130,8 +130,17 @@ First choose how the texture is laid out. Open the finished sheet at full size: 
   - A pattern (grip, knurling, leather) belongs in the roughness map first, shiny on dull, with a little relief under it.
   - **The tools refuse anything else.** `f.save()` stops without a hand-laid sheet, and `audit.py` fails a model with more than 40 separate
     patches (`scraps`), whatever made them.
-- **Things that look different all over**, and only those (bark, leaves, cloth, hair, rock, worn wood): a patch per face with `tools/paintkit.py`, as
+- **Things that look different all over**, and only those (bark, leaves, loose cloth, hair, rock, worn wood): a patch per face with `tools/paintkit.py`, as
   below, and `f.save(uneven='bark')`. A machine, tool, weapon or piece of furniture is never one of them, worn or not.
+- **Worn on a body** (glove, clothes, hat, mask, skin): never a patch per face. In this order:
+  1. Open the sheet of a character already in the game, with its wire drawn over it. Count the pieces and see where the cuts run. A hand is
+     two pieces, back and palm; a sleeve is one; eyes and teeth have no block of their own.
+  2. Cut yours the same way: front, back, lining. Cuts run down the sides, where a real one is sewn. Cut the mesh along a straight line first:
+     a cut that follows the triangles has teeth, and bits of seam show through.
+  3. Lay every piece upright at one scale, lining smaller. Fill round the pieces, so no edge shows from far away.
+  4. Paint it calm: one tone, soft folds at the joints, dark in the creases, the sewing. No cells, cracks or blotches, and no straps or buttons
+     nobody asked for. A knit or weave is drawn on the flat piece, so it runs on without a break.
+  5. `audit.py -- --worn` allows 12 patches at most. Then look at the sheet at full size, before the render and before the user does.
 
 Every map and its rules are in `engines.md`.
 

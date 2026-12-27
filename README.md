@@ -17,7 +17,8 @@ Ask for a model and it works like a careful modeller:
 5. paints colour, roughness, metal and normal maps, with sharp lettering
 6. looks at it from all sides, close up, and fixes what it finds before showing you
 
-It also makes buildings as a snap-on kit from a floor plan, with joints that do not show.
+It also makes buildings as a snap-on kit from a floor plan, with joints that do not show, and has rules for whole places: rooms, stations, shops and
+vehicles, their doors, floors and textures, and sets of variants that share one template.
 
 Trees, plants and hair come in three looks. You do not need to know any modelling words: it picks the look that fits your game, or asks you
 "realistic, cartoon or retro?".
