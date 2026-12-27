@@ -63,6 +63,10 @@ One UV set, 1024 px for a small prop, 2048 for something people stand in front o
 | Normal (OpenGL) | fine orange peel and soft dents; chips sit lower. Keep it weak |
 
 - Noise runs on the model's real 3D position (baked), never on UVs, so it does not break at a seam.
+- Draw the height first and make the normal map from it, then let roughness follow the same drawing: joints rougher, worn tops smoother. Three maps
+  drawn apart do not line up.
+- On anything that repeats, keep large stains weak. One dark blotch per tile becomes a pattern over a whole floor or wall. Look at four by four tiles.
+- Different materials need clearly different roughness, or everything looks like the same plastic in another colour.
 - Wear has a cause: streaks run down from bolts, chips on exposed edges, dirt in corners and at the foot.
 - Repeated parts share one unwrapped copy: more pixels, same texture.
 - Make it from scratch or from a licence that allows it.

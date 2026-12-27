@@ -1,6 +1,6 @@
 ---
 name: brancusi
-description: "Make clean, finished-looking 3D models in Blender for any game engine (Roblox, Unity, Unreal, Godot, web): furniture, machines, signs, props, shops, houses, carpets and patterned floors, trees, plants and hair (realistic, cartoon, PSX), with no visible seams, gaps, flicker or floating parts, exported with a preset per engine. Buildings are a snap-on kit made from a floor plan. Also designs game screens and HUDs. Use whenever something must be modelled, remade, fixed or exported for a game. Triggers: 'model this', 'make a shelf', 'make a tree', 'make hair', 'build a house', 'make a shop', 'modular kit', 'the cuts are obvious', 'make a carpet', 'the pattern does not line up', 'there are gaps', 'it is floating', 'make it one mesh', 'this looks like slop', 'looks like AI', 'z-fighting', 'remake this prop', 'export to Unity', 'mockup for this UI'. Has tools for shapes, buildings, plants, hair, pass/fail checks, renders, textures and export."
+description: "Make clean, finished-looking 3D models in Blender for any game engine (Roblox, Unity, Unreal, Godot, web): furniture, machines, signs, props, shops, houses, whole rooms, stations and vehicles, floors, trees, plants and hair (realistic, cartoon, PSX), with no visible seams, gaps, flicker or floating parts, exported with a preset per engine. Buildings are a snap-on kit made from a floor plan. Also designs game screens and HUDs. Use whenever something must be modelled, remade, fixed or exported for a game. Triggers: 'model this', 'make a shelf', 'make a tree', 'make hair', 'build a house', 'make a shop', 'modular kit', 'the cuts are obvious', 'redo this lobby', 'make a train', 'the doors look off', 'the pattern does not line up', 'there are gaps', 'it is floating', 'make it one mesh', 'this looks like slop', 'looks like AI', 'z-fighting', 'remake this prop', 'export to Unity', 'mockup for this UI'. Has tools for shapes, buildings, plants, hair, pass/fail checks, renders, textures and export."
 license: PolyForm Strict 1.0.0 with extra permissions, see LICENSE
 compatibility: Needs shell access, Blender 5 or newer, Python 3 with numpy and pillow. Works best with a model that can see pictures.
 ---
@@ -88,7 +88,8 @@ sharing a few good texture sheets between all pieces.
 | Clothes; broom or other simple retro prop | `props.md` | `examples/shirt.py`; `examples/broom.py` |
 | Tree, bush, plant, hair, fur | `plants-and-hair.md`: it tells you how to pick the look, the user never has to know the technique | `examples/trees/`, `christmas_tree/`, `hair/` |
 | House, shop, room, walls, trim | `snap-kits.md` | `examples/house.json` |
-| Carpet, rug, path, patterned or tiled floor, border strip | `floors.md` | `examples/rug/` |
+| A whole place or vehicle, a set of variants, or a finished place that looks off | `places.md`, before the recipe | its template and list of joins |
+| Carpet, path, patterned or tiled floor, border strip | `floors.md` | `examples/rug/` |
 | Texture maps, sizes, export for an engine | `engines.md` | `tools/export.py` |
 | Anything for Roblox | also `roblox.md` | `tools/frames.luau`, `tools/place.luau` |
 | Screen, HUD, sign text, price tag | `ui.md` | |
@@ -106,13 +107,13 @@ Not covered: characters (only their hair), rigging, animation.
 4. **When they pick a model, use that model.** No look-alike. When they ask for a remake, make your own.
 5. **One kit, not one mesh per building or per colour.** Keep colours as groups until the export.
 6. **The user must not have to point out edges one by one.** Found one gap? Check every place like it before answering.
-   Detail that is only surface (an edge binding, relief, joints, worn threads) goes in the normal and roughness maps, not in more triangles.
 7. **No playtest unless asked**, and never stop theirs. Work in the editor and say what is therefore unproven.
 8. **One thing = one mesh.** A door, frame, window ring or handle is never boxes pushed together.
 9. **Never judge from one far picture**, and never show the user something you have not looked at close up.
 10. **No scrap textures, ever.** Anything people made gets one small sheet laid out by hand that uses its patches again (`trimsheet.py`), in every
     engine, at every level of detail. No `smart_project`, no baking onto an automatic unwrap. `f.save()` and `audit.py` refuse it.
-11. Keep a backup of what you replace. Deleted something you expected to find? They may have done it on purpose: ask.
+11. **Outline in the mesh, surface in the maps.** Joints, weave, grain, bindings and shallow relief are normal and roughness, not triangles.
+12. Keep a backup of what you replace. Deleted something you expected to find? They may have done it on purpose: ask.
 
 ## Commands
 
