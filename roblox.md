@@ -13,6 +13,7 @@ Read `engines.md` first. The facts below were measured in Studio. Roblox changes
 
 - The import turns meshes 180 degrees about Y. Place with `cf * CFrame.Angles(0, math.pi, 0)` and store the same turn in
   `PivotOffset`, so `PivotTo` works afterwards. Corners that look inside out, or a pipe facing the wall, are this.
+  A flat or nearly even piece hides it: check one feature that exists on one end only.
 - Check the `SurfaceAppearance`: AlphaMode `Overlay` lets clear areas of the colour map show `part.Color`, which is the whole
   recolour feature. If it came in as `Transparency`, set `Overlay`. Keep `Transparency` for glass, leaves and hair strips only.
 - See-through glass: at part Transparency 0 the soft parts render as a jagged cut-out. Set the part's Transparency to .02.
@@ -68,3 +69,11 @@ Measured on Brick: the pattern repeats every **8 studs** and starts at the part'
 2. Meshes flickering inside themselves are not seen by it: that is `audit.py` (or `tools/coplanar.py` alone) on the .blend.
 3. Screenshot each corner, door, window and end from 3 to 5 studs, inside and out. Take the first shot after an import twice.
 4. Keep a backup copy before replacing anything.
+5. Pieces that vanish and change with the camera are two surfaces at one height, not a bad import. Raycasts skip parts with `CanQuery` off, so read the
+   real tops from the mesh corners (`AssetService:CreateEditableMeshAsync`), or list every flat part there.
+
+## When the user has the place open
+
+- Do not open a second session of it: one of the two gets disconnected. Download a copy, change and photograph that, and bring over only the finished change.
+- Edits made while they are playtesting are lost when they stop. Look at the mode first, never stop their test, and apply it when it is back in Edit.
+- Afterwards read back what is in the place. An earlier session that was cut off may or may not have saved its last step.

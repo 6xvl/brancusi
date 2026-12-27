@@ -191,6 +191,28 @@ def scraps(_):      # an automatic unwrap is refused when saving, and found by t
     return 'scraps', 'PASS scraps 1 patches' in text and codes == [0, 0, 0], f'refused when saving, found by the audit, full colour sheet exported {codes}'
 
 
+def floor(item):      # a carpet with doorways comes out flat and whole; a thin arm and a squeezed motif are refused; the corner order does not matter
+    name, change, wanted = item
+    plan = json.load(open(os.path.join(HERE, '..', 'examples', 'rug', 'plan.json')))
+    change(plan)
+    out = os.path.join(TMP, 'floor ' + name)
+    open(out + '.json', 'w').write(json.dumps(plan))
+    code, text = run(os.path.join(HERE, 'floor.py'), out + '.json', out)
+    made = os.path.exists(os.path.join(out, 'floor.fbx'))
+    ok = code == 0 and made and 'Field 10 triangles' in text and 'Border 20 triangles' in text if wanted is None else code == 1 and not made and wanted in text
+    return 'floor ' + name, ok, f'wanted {wanted or "pass"}' if ok else text[-500:]
+
+
+def mirrored(plan):      # the same carpet with its corners listed the other way round
+    plan['outline'].reverse()
+    plan['open'] = [(len(plan['outline']) - 2 - i) % len(plan['outline']) for i in plan['open']]
+
+
+FLOORS = [('good', lambda p: None, None), ('other way round', mirrored, None),
+          ('thin arm', lambda p: p.update(outline=[[0, 0], [2.5, 0], [2.5, 20], [0, 20]], open=[]), 'folds cross'),
+          ('squeezed motif', lambda p: p.update(outline=[[0, 0], [3.3, 0], [3.3, 20], [0, 20]], open=[], motif=1.25), 'stretches the motif')]
+
+
 def look(item):      # the example trees and haircuts still build and pass
     folder, kind, options = item
     out, name = os.path.join(TMP, folder + '_' + kind), dict(trees='oak', hair='hair', christmas_tree='tree')[folder]
@@ -204,7 +226,7 @@ SHOW = ['--show', 'Red:.5,Gold:.5,Cream:.5']
 LOOKS = [('trees', 'real', []), ('trees', 'cartoon', []), ('trees', 'retro', ['--crisp', 'Leaves,Bark']), ('hair', 'real', []), ('hair', 'cartoon', []), ('hair', 'retro', ['--crisp', 'Hair,Head']),
          ('christmas_tree', 'real', SHOW), ('christmas_tree', 'solid', SHOW + ['--crisp', 'Needles'])]
 with ThreadPoolExecutor(3) as pool:      # three Blenders at a time keeps the PC usable
-    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(lean, 0), (detail, 0), (exploded, 0), (scraps, 0), (trim, 0)] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
+    results = list(pool.map(lambda job: job[0](job[1]), [(prop, i) for i in PROPS.items()] + [(lean, 0), (detail, 0), (exploded, 0), (scraps, 0), (trim, 0)] + [(room, i) for i in ROOM.items()] + [(look, i) for i in LOOKS] + [(floor, i) for i in FLOORS] + [(kit, m) for m in ('good', 'gap', 'texture', 'shade', 'short', 'crowded')] + [(export, p) for p in ('roblox', 'unity', 'unreal', 'gltf', 'nothing')]))
 for name, ok, detail in results:
     print('PASS' if ok else 'FAIL', name, '-', detail)
 bad = sum(not ok for _, ok, _ in results)
