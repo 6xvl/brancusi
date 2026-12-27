@@ -1,6 +1,6 @@
 """Pass or fail for a model, before anyone is shown a picture of it.
 
-    blender -b FILE.blend -P audit.py -- [--only NAME,NAME] [--skip NAME,NAME] [--hang floor|wall|ceiling] [--sheets] [--fit FIT.json] [--jointed NAME,NAME] [--show NAME:SHARE,...] [--crisp NAME,NAME]
+    blender -b FILE.blend -P audit.py -- [--only NAME,NAME] [--skip NAME,NAME] [--hang floor|wall|ceiling] [--sheets] [--fit FIT.json] [--jointed NAME,NAME] [--show NAME:SHARE,...] [--crisp NAME,NAME] [--worn]
 
 holes      open edges, after welding by position (--sheets: the model is made of open sheets, e.g. a snap kit)
 see-through  rays from 26 sides; engines draw only fronts, so a back seen first is a hole or a flipped face
@@ -120,7 +120,10 @@ def patches():
 
 (count, pieces), why = patches(), bpy.context.scene.get('uneven')
 scrappy = count > 40 and (count > 120 or count > .25 * pieces)      # on a good sheet hundreds of faces lie on the same few patches
-result('scraps', scrappy and not why, f'{count} patches' + (f', allowed for {why}' if why else '') + (': lay one sheet by hand with trimsheet.py' if scrappy and not why else ''))
+advice = ': lay one sheet by hand with trimsheet.py'
+if '--worn' in args:      # glove, clothes, mask: a few whole pieces like the character's own sheet, no exceptions
+    scrappy, why, advice = count > 12, None, ': cut it like the character\'s own sheet, props.md "Worn on a body"'
+result('scraps', scrappy and not why, f'{count} patches' + (f', allowed for {why}' if why else '') + (advice if scrappy and not why else ''))
 print('SIZE', [round(x, 3) for x in size], 'triangles', sum(len(f) - 2 for f in faces), 'objects', len(objects))
 
 if '--sheets' in args:

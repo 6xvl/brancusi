@@ -85,7 +85,8 @@ sharing a few good texture sheets between all pieces.
 | Machine, appliance, anything with a screen or labels | `props.md` | `layout.py`, `atlas.py` and `model.py` in `examples/coffee/`; only for many small parts `examples/register/` |
 | Furniture | `props.md` | `examples/crate.py` + `crate_paint.py`; `examples/shelf/` for construction |
 | Door, frame, window, handle | `props.md` | `examples/door.py` |
-| Clothes; broom or other simple retro prop | `props.md` | `examples/shirt.py`; `examples/broom.py` |
+| Glove, clothes, hat, mask, anything on a body | "Worn on a body" in `props.md` | the game's own character sheet |
+| Loose clothes; broom or other simple retro prop | `props.md` | `examples/shirt.py`; `examples/broom.py` |
 | Tree, bush, plant, hair, fur | `plants-and-hair.md`: it tells you how to pick the look, the user never has to know the technique | `examples/trees/`, `christmas_tree/`, `hair/` |
 | House, shop, room, walls, trim | `snap-kits.md` | `examples/house.json` |
 | A whole place or vehicle, a set of variants, or a finished place that looks off | `places.md`, before the recipe | its template and list of joins |
@@ -112,6 +113,8 @@ Not covered: characters (only their hair), rigging, animation.
 9. **Never judge from one far picture**, and never show the user something you have not looked at close up.
 10. **No scrap textures, ever.** Anything people made gets one small sheet laid out by hand that uses its patches again (`trimsheet.py`), in every
     engine, at every level of detail. No `smart_project`, no baking onto an automatic unwrap. `f.save()` and `audit.py` refuse it.
+    Gloves, clothes, hats, masks, skin: open the game's own character sheet first and cut yours the same way, a few whole pieces
+    ("Worn on a body" in `props.md`). The same goes for scripts that do not use these tools.
 11. **Outline in the mesh, surface in the maps.** Joints, weave, grain, bindings and shallow relief are normal and roughness, not triangles.
 12. Keep a backup of what you replace. Deleted something you expected to find? They may have done it on purpose: ask.
 
@@ -150,6 +153,7 @@ python $T/test_tools.py                                       # after changing a
 - [ ] no raw boxes, no empty big surface, no covered or jagged lettering, a font that suits the object, nothing that ends in nothing
 - [ ] fits the old footprint; recolours by one colour per group
 - [ ] the texture is one hand-laid sheet: opened at full size, a stranger can say what every patch is (`scraps` passes)
+- [ ] worn on a body: `audit.py -- --worn` passes, and the sheet was laid next to the character's own
 - [ ] textures read at full size for rule 3; the `TOPOLOGY` line says 0 larger, the triangles fit the detail the user chose
 - [ ] exported with the preset of their engine, the printed size compared with the real object
 - [ ] the user's yes before any upload; what was not checked is in the report

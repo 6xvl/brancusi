@@ -182,6 +182,9 @@ def scraps(_):      # an automatic unwrap is refused when saving, and found by t
         _, text = run(os.path.join(HERE, 'audit.py'), '--hang', 'floor', blend=os.path.join(out, 'scraps.blend'))
         if ('FAIL scraps' in text) != wanted:
             return 'scraps', False, text[-500:]
+    _, text = run(os.path.join(HERE, 'audit.py'), '--worn', blend=os.path.join(out, 'scraps.blend'))
+    if 'FAIL scraps' not in text:      # 'bark' is no excuse for something worn on a body
+        return 'scraps', False, text[-500:]
     places = dict(steel=(0, 0, 200, 200))
     open(script, 'w').write(head + f"import trimsheet\ntrimsheet.lay(f.parts, 256, {places}, dict(A='steel'), dict(steel=100))\nf.save(bake=False)\n")
     run(script)
